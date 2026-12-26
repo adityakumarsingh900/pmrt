@@ -11,7 +11,9 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "check": "pnpm typecheck && pnpm lint"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -27,7 +29,8 @@
     "eslint-config-next": "16.5.3",
     "globals": "^17.15.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.30.1"
 }
