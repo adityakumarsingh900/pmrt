@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Itinerary Studio
 
-## Getting Started
+Itinerary Studio turns trip planning into a visual drag-and-drop board that automatically builds a trip dashboard. The product rules, stack and build order are in [CLAUDE.md](CLAUDE.md).
 
-First, run the development server:
+## Setup
+
+You need [nvm](https://github.com/nvm-sh/nvm) and [pnpm](https://pnpm.io/installation). Use Node 24: the tests do not support Node 25.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+nvm install                            # installs and selects the Node version in .nvmrc
+pnpm install
+pnpm exec playwright install chromium  # browser for the end-to-end tests
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open <http://localhost:3000>. In a new terminal, run `nvm use` to select Node 24 again.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Run each one with `pnpm <script>`.
 
-## Learn More
+| Script | What it does |
+| --- | --- |
+| `dev` | Starts the development server |
+| `build` | Creates a production build |
+| `start` | Serves the production build (run `build` first) |
+| `typecheck` | Generates the Next.js route types, then runs TypeScript |
+| `lint` | Runs ESLint; warnings count as failures |
+| `test` | Runs the unit tests once |
+| `test:watch` | Runs the unit tests and reruns them on changes |
+| `test:e2e` | Builds the app and runs the Playwright tests on port 3100 |
+| `check` | Runs `typecheck`, `lint`, `test` and `test:e2e` in order |
 
-To learn more about Next.js, take a look at the following resources:
+## Code boundary
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`src/core` must stay free of React, Next.js and browser APIs, and ESLint enforces this: see [src/core/README.md](src/core/README.md).
