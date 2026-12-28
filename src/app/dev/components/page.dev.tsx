@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ButtonDemos } from "./button-demos";
+import { TextFieldDemos } from "./text-field-demos";
 
 export const metadata: Metadata = { title: "Components" };
 
@@ -92,6 +93,11 @@ export default function ComponentsPage() {
       <section>
         <h2 className="mb-4 text-24 font-semibold">Buttons</h2>
         <ButtonDemos />
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-24 font-semibold">Text fields</h2>
+        <TextFieldDemos />
       </section>
     </main>
   );

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { CloseIcon, PlusIcon, UndoIcon } from "@/components/ui/icons";
+import { TextField } from "@/components/ui/text-field";
 
 export function ButtonDemos() {
   return (
@@ -102,16 +103,13 @@ function SubmitDemo() {
   return (
     <form
       aria-label="Submit demo"
-      className="flex flex-wrap items-center gap-3 rounded-panel bg-panel p-4 text-ink"
+      className="flex flex-wrap items-end gap-3 rounded-panel bg-panel p-4 text-ink"
       onSubmit={(event) => {
         event.preventDefault();
         setSubmits((value) => value + 1);
       }}
     >
-      <input
-        aria-label="Name"
-        className="min-h-11 w-40 rounded-button border border-field-line bg-card px-3 text-16"
-      />
+      <TextField label="Name" className="w-40" />
       <Button type="submit" loading={loading}>
         Save
       </Button>

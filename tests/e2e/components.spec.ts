@@ -124,3 +124,41 @@ for (const surface of ["the backdrop", "a panel"]) {
     }
   });
 }
+
+test("clicking a label focuses its field, and typing works", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const group = page.getByRole("group", { name: "Text fields on a panel" });
+  const field = group.getByRole("textbox", { name: "Plain" });
+
+  await group.getByText("Plain", { exact: true }).click();
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Lisbon");
+  await expect(field).toHaveValue("Lisbon");
+});
+
+test("a field is described by its hint and error, and marked invalid only with an error", async ({
+  page,
+}) => {
+  await page.goto(PREVIEW_PATH);
+  const group = page.getByRole("group", { name: "Text fields on a panel" });
+
+  const invalid = group.getByRole("textbox", { name: "With error" });
+  await expect(invalid).toHaveAttribute("aria-invalid", "true");
+  await expect(invalid).toHaveAccessibleDescription(
+    "A city, region or country. Choose a destination.",
+  );
+
+  const hinted = group.getByRole("textbox", { name: "With hint" });
+  await expect(hinted).not.toHaveAttribute("aria-invalid");
+  await expect(hinted).toHaveAccessibleDescription("You can change this later.");
+});
+
+test("every field is at least 44 px high with 16 px text", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const fields = await page.locator("input").all();
+  expect(fields.length).toBeGreaterThan(0);
+  for (const field of fields) {
+    await expect(field).toHaveCSS("font-size", "16px");
+    expect((await field.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+});
