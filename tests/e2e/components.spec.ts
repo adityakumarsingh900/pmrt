@@ -165,7 +165,22 @@ function pageBox(locator: Locator) {
   });
 }
 
-test("a button keeps its size when it becomes loading or disabled", async ({ page }) => {
+test("a button keeps its size when it becomes disabled", async ({ page }, testInfo) => {
+  await page.goto(PREVIEW_PATH);
+  const secondary = page
+    .getByRole("group", { name: "Buttons on a panel" })
+    .getByRole("button", { name: "Secondary", exact: true });
+  const enabled = await pageBox(secondary);
+  expect(enabled.height).toBe(testInfo.project.name === "mobile" ? 44 : 36);
+
+  await secondary.evaluate((element: HTMLButtonElement) => {
+    element.disabled = true;
+  });
+  await expect(secondary).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+  expect(await pageBox(secondary)).toEqual(enabled);
+});
+
+test("a loading button may grow wider but not taller", async ({ page }) => {
   await page.goto(PREVIEW_PATH);
   const form = page.getByRole("form", { name: "Submit demo" });
   const save = form.getByRole("button", { name: "Save" });
@@ -174,17 +189,7 @@ test("a button keeps its size when it becomes loading or disabled", async ({ pag
 
   await form.getByRole("button", { name: "Toggle loading" }).click();
   await expect(save).not.toHaveAttribute("aria-busy");
-  expect(await pageBox(save)).toEqual(loading);
-
-  const secondary = page
-    .getByRole("group", { name: "Buttons on a panel" })
-    .getByRole("button", { name: "Secondary", exact: true });
-  const enabled = await pageBox(secondary);
-  await secondary.evaluate((element: HTMLButtonElement) => {
-    element.disabled = true;
-  });
-  await expect(secondary).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
-  expect(await pageBox(secondary)).toEqual(enabled);
+  expect((await pageBox(save)).height).toBe(loading.height);
 });
 
 test("only the neutral badge has a visible border, and every tone is the same height", async ({

@@ -48,13 +48,11 @@ export function Button({
   );
 }
 
-// Sits in the side padding: the negative margins cancel its width and the gap, so the button
-// does not grow while loading.
 function Spinner() {
   return (
     <span
       aria-hidden
-      className="-mr-1.5 -ml-3.5 size-3 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+      className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
     />
   );
 }
