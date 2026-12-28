@@ -55,6 +55,11 @@
     color-scheme: light;
   }
 
+  /* The page behind an open pop-up does not scroll. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
   /* No background here: it would cover the gradient below. */
   body {
     color: var(--color-on-backdrop);

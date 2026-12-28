@@ -214,3 +214,133 @@ test("a panel can be a region, and a card an article", async ({ page }) => {
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("article", { name: "Card demo" })).toBeVisible();
 });
+
+/** Opens a pop-up demo from the keyboard. */
+async function openDialog(page: Page, groupName: string) {
+  const group = page.getByRole("group", { name: groupName });
+  const opener = group.getByRole("button");
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return { group, opener, dialog };
+}
+
+test("Escape, the close button and Cancel each close a pop-up once and return focus", async ({
+  page,
+}) => {
+  await page.goto(PREVIEW_PATH);
+  const closers = [
+    () => page.keyboard.press("Escape"),
+    () => page.getByRole("dialog").getByRole("button", { name: "Close" }).press("Enter"),
+    () => page.getByRole("dialog").getByRole("button", { name: "Cancel" }).press("Enter"),
+    () => page.keyboard.press("Escape"),
+  ];
+  for (const [index, close] of closers.entries()) {
+    const { group, opener, dialog } = await openDialog(page, "Confirmation demo");
+    await close();
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+    // The `close` event comes in a later task, so give a second call time to arrive.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await expect(group.getByText(/^Closes:/)).toHaveText(`Closes: ${index + 1}`);
+  }
+});
+
+test("a pop-up removed while open returns focus", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const { opener, dialog } = await openDialog(page, "Removed demo");
+  await dialog.getByRole("button", { name: "Remove this pop-up" }).press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test("a click outside leaves a pop-up open", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const { group, dialog } = await openDialog(page, "Confirmation demo");
+  await page.mouse.click(5, 5);
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  await expect(dialog).toBeVisible();
+  await expect(group.getByText("Closes: 0")).toBeAttached();
+});
+
+test("Tab stays off the page behind a pop-up", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  await openDialog(page, "Confirmation demo");
+  const visited = new Set<string>();
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("Tab");
+    visited.add(
+      await page.evaluate(() => {
+        const active = document.activeElement;
+        // Between rounds, focus leaves the page for the browser's own controls.
+        if (!active || active === document.body) return "browser";
+        const name = active.ariaLabel ?? active.textContent;
+        return active.closest("dialog") ? `${name}` : `behind: ${name}`;
+      }),
+    );
+  }
+  visited.delete("browser");
+  expect([...visited].sort()).toEqual(["Cancel", "Close", "Delete"]);
+});
+
+test("a pop-up focuses its marked field and starts fresh each time", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const { dialog } = await openDialog(page, "Form demo");
+  const field = dialog.getByRole("textbox", { name: "Place" });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Lisbon");
+  await expect(field).toHaveValue("Lisbon");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await openDialog(page, "Form demo");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+});
+
+test("a pop-up is named by its title", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const { dialog } = await openDialog(page, "Confirmation demo");
+  await expect(dialog).toHaveAccessibleName("Delete this stop?");
+});
+
+test("only the content of a long pop-up scrolls", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const { dialog } = await openDialog(page, "Long content demo");
+  const title = dialog.getByRole("heading");
+  const done = dialog.getByRole("button", { name: "Done" });
+  const lastLine = dialog.getByText("Line 40 of 40");
+
+  await expect(title).toBeInViewport({ ratio: 1 });
+  await expect(done).toBeInViewport({ ratio: 1 });
+  await expect(lastLine).not.toBeInViewport();
+
+  const pageScroll = await page.evaluate(() => window.scrollY);
+  await dialog.getByText("Line 1 of 40").hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(lastLine).toBeInViewport({ ratio: 1 });
+  await expect(title).toBeInViewport({ ratio: 1 });
+  await expect(done).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
+});
+
+test("every button in an open pop-up is at least 44 px on a touch screen", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "Buttons are smaller with a mouse.");
+  await page.goto(PREVIEW_PATH);
+  for (const demo of ["Confirmation demo", "Form demo", "Long content demo", "Removed demo"]) {
+    const { dialog } = await openDialog(page, demo);
+    const buttons = await dialog.getByRole("button").all();
+    expect(buttons.length).toBeGreaterThan(1);
+    for (const button of buttons) {
+      const name = await button.evaluate((element) => element.ariaLabel ?? element.textContent);
+      const box = await button.boundingBox();
+      expect(box?.width, `width of "${name}"`).toBeGreaterThanOrEqual(44);
+      expect(box?.height, `height of "${name}"`).toBeGreaterThanOrEqual(44);
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+});

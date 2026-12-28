@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ButtonDemos } from "./button-demos";
+import { DialogDemos } from "./dialog-demos";
 import { PhotoOverlayDemos, SurfaceDemos } from "./surface-demos";
 import { TextFieldDemos } from "./text-field-demos";
 
@@ -109,6 +110,11 @@ export default function ComponentsPage() {
       <section>
         <h2 className="mb-4 text-24 font-semibold">Photo overlay</h2>
         <PhotoOverlayDemos />
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-24 font-semibold">Pop-ups</h2>
+        <DialogDemos />
       </section>
     </main>
   );
