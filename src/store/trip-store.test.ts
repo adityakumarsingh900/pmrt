@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ZodError } from "zod";
+import { routeKey, type Route, type RouteRequest } from "@/core/legs";
 import type { NewTrip, TripDoc } from "@/core/trip";
+import type { RouteProvider } from "@/providers/types";
 import { createTripStorage, TRIP_KEY } from "./trip-storage";
 import { createTripStore, MAX_UNDO_STEPS, type TripState } from "./trip-store";
 
@@ -39,14 +41,16 @@ const storage = createTripStorage(() => ({
   removeItem: (key) => void saved.delete(key),
 }));
 
-function newStore() {
+const idleRoutes: RouteProvider = { getRoute: () => new Promise(() => {}) };
+
+function newStore(routeProvider = idleRoutes) {
   let nextId = 0;
-  return createTripStore({ storage, createId: () => `new-${++nextId}` });
+  return createTripStore({ storage, routeProvider, createId: () => `new-${++nextId}` });
 }
 
-function openSavedTrip() {
+function openSavedTrip(routeProvider = idleRoutes) {
   storage.save(savedTrip);
-  const store = newStore();
+  const store = newStore(routeProvider);
   store.getState().load();
   return store;
 }
@@ -262,4 +266,194 @@ test("an edit applies when saving fails, and the next edit saves again", () => {
   store.getState().confirmStay("fort");
   expect(store.getState().saveStatus).toBe("saved");
   expect(storage.load()).toEqual({ kind: "loaded", trip: store.getState().trip });
+});
+
+describe("routes", () => {
+  const route: Route = { minutes: 25, meters: 8200 };
+  const beachToHotel: RouteRequest = { fromPlaceId: "place-beach", toPlaceId: "place-hotel", mode: "WALK" };
+  const hotelToFort: RouteRequest = { fromPlaceId: "place-hotel", toPlaceId: "place-fort", mode: "DRIVE" };
+  const fortToMarket: RouteRequest = { fromPlaceId: "place-fort", toPlaceId: "place-market", mode: "DRIVE" };
+
+  /** A provider whose requests stay open until the test settles them. */
+  function manualRoutes() {
+    const open: { resolve: (route: Route | null) => void; reject: (error: Error) => void }[] = [];
+    const getRoute = vi.fn<RouteProvider["getRoute"]>(
+      () => new Promise((resolve, reject) => void open.push({ resolve, reject })),
+    );
+    return {
+      getRoute,
+      requests: () => getRoute.mock.calls.map(([request]) => request),
+      async settle(action: (request: (typeof open)[number]) => void = (request) => request.resolve(route)) {
+        open.splice(0).forEach(action);
+        await flush();
+      },
+    };
+  }
+
+  /** Lets the store handle every settled request. */
+  const flush = () => new Promise((resolve) => setTimeout(resolve));
+
+  /** A two-day trip with one stop per place, all on day 1. */
+  function openTripWith(provider: RouteProvider, ...placeIds: string[]) {
+    const store = newStore(provider);
+    store.getState().createTrip(newTrip);
+    placeIds.forEach((placeId) => addPlace(store, placeId));
+    return store;
+  }
+
+  function addPlace(store: ReturnType<typeof newStore>, placeId: string | undefined) {
+    const day = store.getState().trip!.days[0];
+    store.getState().addStop({ dayId: day.id, index: day.stops.length }, { placeId, label: placeId ?? "Custom" });
+    return store.getState().trip!.days[0].stops.at(-1)!.id;
+  }
+
+  test("adding a second place requests one route", async () => {
+    const provider = manualRoutes();
+    const store = openTripWith(provider, "a");
+    expect(provider.requests()).toEqual([]);
+
+    addPlace(store, "b");
+    const request: RouteRequest = { fromPlaceId: "a", toPlaceId: "b", mode: "DRIVE" };
+    expect(provider.requests()).toEqual([request]);
+    expect(store.getState().routes).toEqual({});
+
+    await provider.settle();
+    expect(store.getState().routes).toEqual({ [routeKey(request)]: route });
+  });
+
+  test("loading a saved trip requests its routes", () => {
+    const provider = manualRoutes();
+    openSavedTrip(provider);
+    expect(provider.requests()).toEqual([beachToHotel, hotelToFort, fortToMarket]);
+  });
+
+  test("a move requests only the new legs, and undoing it requests nothing", async () => {
+    const provider = manualRoutes();
+    const store = openSavedTrip(provider);
+    await provider.settle();
+    provider.getRoute.mockClear();
+
+    store.getState().moveStop("beach", { dayId: "day-2", index: 1 });
+    expect(provider.requests()).toEqual([
+      { fromPlaceId: "place-fort", toPlaceId: "place-beach", mode: "DRIVE" },
+      { fromPlaceId: "place-beach", toPlaceId: "place-market", mode: "DRIVE" },
+    ]);
+    await provider.settle();
+    provider.getRoute.mockClear();
+
+    store.getState().undo();
+    expect(provider.requests()).toEqual([]);
+    expect(Object.keys(store.getState().routes)).toHaveLength(5);
+  });
+
+  test("legs with the same places and mode share one request", () => {
+    const provider = manualRoutes();
+    openTripWith(provider, "a", "b", "a", "b");
+    expect(provider.requests()).toEqual([
+      { fromPlaceId: "a", toPlaceId: "b", mode: "DRIVE" },
+      { fromPlaceId: "b", toPlaceId: "a", mode: "DRIVE" }, // the reverse direction is its own request
+    ]);
+  });
+
+  test("two matching legs in one loaded trip share one request", () => {
+    const stops = ["a", "b", "a", "b"].map((placeId, index) => ({ id: `stop-${index}`, placeId, label: placeId }));
+    storage.save({ ...savedTrip, days: [{ id: "day-1", stops }], commutes: {} });
+    const provider = manualRoutes();
+    newStore(provider).getState().load();
+    expect(provider.getRoute).toHaveBeenCalledTimes(2);
+  });
+
+  test("edits made while a request is running do not repeat it", () => {
+    const provider = manualRoutes();
+    const store = openSavedTrip(provider);
+    store.getState().renameTrip("Beach week");
+    store.getState().confirmStay("fort");
+    store.getState().undo();
+    expect(provider.getRoute).toHaveBeenCalledTimes(3);
+  });
+
+  test("another mode is a separate request", async () => {
+    const provider = manualRoutes();
+    const store = openSavedTrip(provider);
+    await provider.settle();
+    provider.getRoute.mockClear();
+
+    store.getState().setCommute("hotel", "fort", { mode: "TRANSIT" });
+    expect(provider.requests()).toEqual([{ ...hotelToFort, mode: "TRANSIT" }]);
+  });
+
+  test("a same-place leg and legs to or from a custom card request nothing", () => {
+    const provider = manualRoutes();
+    const store = openTripWith(provider, "a", "a");
+    addPlace(store, undefined);
+    addPlace(store, "b");
+    expect(provider.requests()).toEqual([]);
+  });
+
+  test.each([
+    ["label", { customLabel: "Overnight ferry" }],
+    ["duration", { customMinutes: 90 }],
+  ])("a leg with a custom %s requests nothing", (_name, custom) => {
+    storage.save({
+      ...savedTrip,
+      days: savedTrip.days.slice(0, 1),
+      commutes: { "beach:hotel": { mode: "DRIVE", ...custom } },
+    });
+    const provider = manualRoutes();
+    const store = newStore(provider);
+    store.getState().load();
+    expect(store.getState().loadStatus).toBe("ready");
+    expect(provider.requests()).toEqual([]);
+  });
+
+  test.each<[string, RouteProvider["getRoute"]]>([
+    ["a rejected request", () => Promise.reject(new Error("Offline"))],
+    [
+      "a provider that throws directly",
+      () => {
+        throw new Error("Offline");
+      },
+    ],
+    ["no route", () => Promise.resolve(null)],
+  ])("%s is stored as null, is not requested again, and does not block editing", async (_name, respond) => {
+    const getRoute = vi.fn(respond);
+    const store = openSavedTrip({ getRoute });
+    await flush();
+    const noRoutes = {
+      [routeKey(beachToHotel)]: null,
+      [routeKey(hotelToFort)]: null,
+      [routeKey(fortToMarket)]: null,
+    };
+    expect(store.getState().routes).toEqual(noRoutes);
+
+    store.getState().renameTrip("Beach week");
+    await flush();
+    expect(store.getState()).toMatchObject({ saveStatus: "saved", trip: { title: "Beach week" } });
+    expect(store.getState().routes).toEqual(noRoutes);
+    expect(getRoute).toHaveBeenCalledTimes(3);
+  });
+
+  test("editing and saving work while requests run, and late results are kept", async () => {
+    const provider = manualRoutes();
+    const store = openSavedTrip(provider);
+    store.getState().deleteStop("market"); // its route is still on the way
+    const { trip } = store.getState();
+    expect(trip?.days[2].stops).toEqual([]);
+    expect(storage.load()).toEqual({ kind: "loaded", trip });
+
+    await provider.settle();
+    expect(store.getState().trip).toBe(trip);
+    expect(store.getState().routes[routeKey(fortToMarket)]).toEqual(route);
+
+    store.getState().undo();
+    expect(provider.getRoute).toHaveBeenCalledTimes(3);
+  });
+
+  test("routes are not saved with the trip", async () => {
+    const provider = manualRoutes();
+    const store = openSavedTrip(provider);
+    await provider.settle();
+    store.getState().renameTrip("Beach week");
+    expect(JSON.parse(saved.get(TRIP_KEY)!)).toEqual({ ...savedTrip, title: "Beach week" });
+  });
 });

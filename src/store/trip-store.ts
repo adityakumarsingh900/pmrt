@@ -3,10 +3,12 @@ import { setCommute } from "@/core/commutes";
 import { createTrip } from "@/core/create-trip";
 import * as stops from "@/core/edit-stops";
 import type { StopDetails, StopPosition } from "@/core/edit-stops";
+import { routeKey, tripLegs, type Route, type RouteRequest, type RouteResults } from "@/core/legs";
 import { renameTrip } from "@/core/rename-trip";
 import { addPreviousHotel } from "@/core/stays";
 import type { Commute, NewTrip, TripDoc } from "@/core/trip";
 import { changeTripLength, type TripLengthResult } from "@/core/trip-length";
+import type { RouteProvider } from "@/providers/types";
 import type { TripStorage } from "./trip-storage";
 
 export const MAX_UNDO_STEPS = 50;
@@ -14,6 +16,7 @@ export const MAX_UNDO_STEPS = 50;
 export type TripState = {
   trip: TripDoc | null;
   past: TripDoc[]; // oldest first, for undo
+  routes: RouteResults;
   loadStatus: "pending" | "ready" | "invalid"; // "invalid": the saved trip could not be read
   saveStatus: "idle" | "saved" | "failed";
 
@@ -38,10 +41,31 @@ export type TripState = {
   changeTripLength(dayCount: number, options?: { moveStops?: boolean }): TripLengthResult;
 };
 
-type Dependencies = { storage: TripStorage; createId: () => string };
+type Dependencies = { storage: TripStorage; routeProvider: RouteProvider; createId: () => string };
 
-export function createTripStore({ storage, createId }: Dependencies) {
+export function createTripStore({ storage, routeProvider, createId }: Dependencies) {
   return createStore<TripState>()((set, get) => {
+    const running = new Set<string>();
+
+    async function requestRoute(request: RouteRequest) {
+      const key = routeKey(request);
+      running.add(key);
+      let route: Route | null = null; // a failure is stored as "no route", so the user can add a time
+      try {
+        route = await routeProvider.getRoute(request);
+      } catch {}
+      running.delete(key);
+      set((state) => ({ routes: { ...state.routes, [key]: route } }));
+    }
+
+    function requestMissingRoutes() {
+      const { trip, routes } = get();
+      if (!trip) return;
+      for (const { time } of tripLegs(trip, routes).flat()) {
+        if (time.kind === "loading" && !running.has(routeKey(time.request))) void requestRoute(time.request);
+      }
+    }
+
     function openTrip(): TripDoc {
       const { trip } = get();
       if (!trip) throw new Error("No trip is open");
@@ -50,6 +74,7 @@ export function createTripStore({ storage, createId }: Dependencies) {
 
     function show(trip: TripDoc, past: TripDoc[]) {
       set({ trip, past, saveStatus: storage.save(trip) ? "saved" : "failed" });
+      requestMissingRoutes();
     }
 
     function commit(change: (trip: TripDoc) => TripDoc) {
@@ -61,6 +86,7 @@ export function createTripStore({ storage, createId }: Dependencies) {
     return {
       trip: null,
       past: [],
+      routes: {},
       loadStatus: "pending",
       saveStatus: "idle",
 
@@ -69,6 +95,7 @@ export function createTripStore({ storage, createId }: Dependencies) {
         const result = storage.load();
         if (result.kind === "loaded") {
           set({ trip: result.trip, loadStatus: "ready", saveStatus: "saved" });
+          requestMissingRoutes();
         } else {
           set({ loadStatus: result.kind === "invalid" ? "invalid" : "ready" });
         }
