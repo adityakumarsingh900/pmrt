@@ -5,13 +5,14 @@ export const MAX_DAYS = 30;
 // ":" separates the two stop ids in a commute key.
 const idSchema = z.string().regex(/^[^:]+$/);
 const labelSchema = z.string().trim().min(1);
+export const dayCountSchema = z.number().int().min(1).max(MAX_DAYS);
 
 const destinationSchema = z.strictObject({
   placeId: z.string().min(1),
   label: labelSchema,
 });
 
-const stopSchema = z.strictObject({
+export const stopSchema = z.strictObject({
   id: idSchema,
   placeId: z.string().min(1).optional(), // absent for custom text-only cards
   label: labelSchema,
@@ -58,7 +59,7 @@ export const tripDocSchema = z.strictObject({
 export const newTripSchema = z.strictObject({
   destination: destinationSchema,
   startDate: z.iso.date(),
-  dayCount: z.number().int().min(1).max(MAX_DAYS),
+  dayCount: dayCountSchema,
 });
 
 export type TripDoc = z.infer<typeof tripDocSchema>;
