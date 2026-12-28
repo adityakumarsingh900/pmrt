@@ -1,6 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { ZodError } from "zod";
-import { addStop, confirmStay, deleteStop, moveStop, moveStopDown, moveStopUp, updateStop } from "./edit-stops";
+import {
+  addStop,
+  confirmStay,
+  deleteStop,
+  moveStop,
+  moveStopDown,
+  moveStopUp,
+  updateStop,
+  type StopDetails,
+} from "./edit-stops";
 import { tripDocSchema, type Commute, type Stop, type TripDoc } from "./trip";
 
 const taxi: Commute = { mode: "DRIVE", customLabel: "Taxi", customMinutes: 25 };
@@ -103,6 +112,28 @@ describe("updateStop", () => {
     const trip = updateStop(fullTrip(), "b", { placeId: "place-b", label: "Fort" });
 
     expect(trip.days[0].stops[1].note).toBeUndefined();
+  });
+
+  test.each<[string, Stop, StopDetails]>([
+    ["unchanged details", place("b", { note: "Go early" }), { placeId: "place-b", label: "Stop b", note: "Go early" }],
+    ["a confirmed stay", place("b", { stayConfirmed: true }), { placeId: "place-b", label: "Stop b" }],
+    ["an optional field passed as undefined", place("b"), { placeId: "place-b", label: "Stop b", note: undefined }],
+    ["a label that only differs in outer spaces", place("b"), { placeId: "place-b", label: " Stop b " }],
+  ])("returns the same trip for %s", (_name, stop, details) => {
+    const trip = tripWith([[place("a"), stop]], ["a:b"]);
+
+    expect(updateStop(trip, "b", details)).toBe(trip);
+  });
+
+  test.each([
+    ["changed", "Go late"],
+    ["removed", undefined],
+  ])("returns a new trip for a %s note", (_name, note) => {
+    const trip = fullTrip();
+    const updated = updateStop(trip, "b", { placeId: "place-b", label: "Stop b", note });
+
+    expect(updated).not.toBe(trip);
+    expect(updated.days[0].stops[1].note).toBe(note);
   });
 
   test("renaming a custom card keeps stayConfirmed and commutes", () => {
