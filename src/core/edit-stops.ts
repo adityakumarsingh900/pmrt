@@ -64,3 +64,28 @@ export function updateStop(trip: TripDoc, stopId: string, details: StopDetails):
 export function deleteStop(trip: TripDoc, stopId: string): TripDoc {
   return removeBrokenCommutes(withoutStop(trip, stopId));
 }
+
+/** `index` is the stop's final position in the target day. Returns the same trip when nothing moves. */
+export function moveStop(trip: TripDoc, stopId: string, position: StopPosition): TripDoc {
+  const { dayIndex, index, stop } = findStop(trip, stopId);
+  if (trip.days[dayIndex].id === position.dayId && index === position.index) return trip;
+  return removeBrokenCommutes(insertStop(withoutStop(trip, stopId), stop, position));
+}
+
+/** A day's first stop moves to the end of the previous day. On the first day it stays. */
+export function moveStopUp(trip: TripDoc, stopId: string): TripDoc {
+  const { dayIndex, index } = findStop(trip, stopId);
+  if (index > 0) return moveStop(trip, stopId, { dayId: trip.days[dayIndex].id, index: index - 1 });
+  if (dayIndex === 0) return trip;
+  const previous = trip.days[dayIndex - 1];
+  return moveStop(trip, stopId, { dayId: previous.id, index: previous.stops.length });
+}
+
+/** A day's last stop moves to the start of the next day. On the last day it stays. */
+export function moveStopDown(trip: TripDoc, stopId: string): TripDoc {
+  const { dayIndex, index } = findStop(trip, stopId);
+  const day = trip.days[dayIndex];
+  if (index < day.stops.length - 1) return moveStop(trip, stopId, { dayId: day.id, index: index + 1 });
+  if (dayIndex === trip.days.length - 1) return trip;
+  return moveStop(trip, stopId, { dayId: trip.days[dayIndex + 1].id, index: 0 });
+}
