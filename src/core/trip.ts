@@ -11,7 +11,7 @@ const destinationSchema = z.strictObject({
   label: labelSchema,
 });
 
-const stopSchema = z.strictObject({
+export const stopSchema = z.strictObject({
   id: idSchema,
   placeId: z.string().min(1).optional(), // absent for custom text-only cards
   label: labelSchema,
