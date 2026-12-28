@@ -1,3 +1,4 @@
+import { addStop } from "./edit-stops";
 import type { Stop, TripDoc } from "./trip";
 
 export type DayStay =
@@ -35,4 +36,16 @@ export function tripStays(trip: Pick<TripDoc, "days">): DayStay[] {
     const previousHotel = inherited || resolved ? undefined : findPreviousHotel(trip, latest.id);
     return { kind: "stay", stop: latest, inherited, resolved, ...(previousHotel && { previousHotel }) };
   });
+}
+
+/** "Back to [previous hotel]": adds that hotel as the day's last stop. Throws when the day has no hotel to offer. */
+export function addPreviousHotel(trip: TripDoc, dayId: string, createId: () => string): TripDoc {
+  const dayIndex = trip.days.findIndex((day) => day.id === dayId);
+  if (dayIndex === -1) throw new Error(`Unknown day: ${dayId}`);
+  const stay = tripStays(trip)[dayIndex];
+  if (stay.kind !== "stay" || !stay.previousHotel) throw new Error(`No previous hotel to offer: ${dayId}`);
+
+  const { placeId, label } = stay.previousHotel;
+  const position = { dayId, index: trip.days[dayIndex].stops.length };
+  return addStop(trip, position, { placeId, label, isLodging: true }, createId);
 }

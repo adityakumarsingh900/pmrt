@@ -1,9 +1,21 @@
 import { describe, expect, test } from "vitest";
-import { tripStays } from "./stays";
-import type { Stop, TripDoc } from "./trip";
+import { addStop, confirmStay, moveStop } from "./edit-stops";
+import { addPreviousHotel, tripStays } from "./stays";
+import { tripDocSchema, type Commute, type Stop, type TripDoc } from "./trip";
 
-function tripWith(days: Stop[][]): Pick<TripDoc, "days"> {
-  return { days: days.map((stops, index) => ({ id: `day-${index + 1}`, stops })) };
+const taxi: Commute = { mode: "DRIVE", customLabel: "Taxi", customMinutes: 25 };
+
+function tripWith(days: Stop[][], commuteKeys: string[] = []): TripDoc {
+  return {
+    version: 1,
+    title: "Trip to Goa",
+    destination: { placeId: "place-goa", label: "Goa" },
+    startDate: "2027-01-05",
+    days: days.map((stops, index) => ({ id: `day-${index + 1}`, stops })),
+    commutes: Object.fromEntries(commuteKeys.map((key) => [key, { ...taxi }])),
+    checklist: [],
+    notes: "",
+  };
 }
 
 function place(id: string, extra: Partial<Stop> = {}): Stop {
@@ -121,5 +133,96 @@ describe("tripStays previous hotel", () => {
 
   test("offers nothing on the final day", () => {
     expect(tripStays(tripWith([[hotel], [cafe]]))[1]).toEqual(tripEnds);
+  });
+});
+
+/** Whether each night is resolved, in day order. Undefined when the day has no stay. */
+function resolvedNights(trip: TripDoc) {
+  return tripStays(trip).map((stay) => (stay.kind === "stay" ? stay.resolved : undefined));
+}
+
+describe("stays after confirmStay", () => {
+  test("resolves that night and the empty days that inherit it, but no other night", () => {
+    const trip = tripWith([[cafe], [], [place("beach")], []]);
+
+    expect(resolvedNights(trip)).toEqual([false, false, false, undefined]);
+    expect(resolvedNights(confirmStay(trip, "cafe"))).toEqual([true, true, false, undefined]);
+  });
+
+  test("a confirmed stop that moves to the end of another day is still resolved there", () => {
+    const trip = confirmStay(tripWith([[hotel, cafe], [place("beach")], []]), "cafe");
+    const moved = moveStop(trip, "cafe", { dayId: "day-2", index: 1 });
+
+    expect(tripStays(moved)[1]).toMatchObject({ stop: { id: "cafe" }, inherited: false, resolved: true });
+  });
+
+  test("a new last stop after a confirmed one is unresolved", () => {
+    const trip = confirmStay(tripWith([[cafe], []]), "cafe");
+    const added = addStop(trip, { dayId: "day-1", index: 1 }, { label: "Market" }, () => "new");
+
+    expect(tripStays(added)[0]).toMatchObject({ stop: { id: "new" }, resolved: false });
+  });
+});
+
+describe("addPreviousHotel", () => {
+  const createId = () => "new";
+  const renamedHotel = place("hotel", {
+    label: "Our beach hotel",
+    note: "Late check-in",
+    isLodging: true,
+    stayConfirmed: true,
+  });
+
+  /** Day 1: hotel. Day 2: cafe, beach. Day 3: empty. Day 4: fort, market. Every pair of neighbours has a commute. */
+  function hintTrip() {
+    return tripWith(
+      [[renamedHotel], [cafe, place("beach")], [], [place("fort"), place("market")]],
+      ["hotel:cafe", "cafe:beach", "beach:fort", "fort:market"],
+    );
+  }
+
+  test("adds the hotel as the day's last stop, without its note or stayConfirmed", () => {
+    const trip = addPreviousHotel(hintTrip(), "day-2", createId);
+
+    expect(trip.days[1].stops).toStrictEqual([
+      cafe,
+      place("beach"),
+      { id: "new", placeId: "place-hotel", label: "Our beach hotel", isLodging: true },
+    ]);
+    expect(tripDocSchema.safeParse(trip).success).toBe(true);
+  });
+
+  test("resolves that night and the empty days that inherit it", () => {
+    const trip = hintTrip();
+
+    expect(resolvedNights(trip)).toEqual([true, false, false, undefined]);
+    expect(resolvedNights(addPreviousHotel(trip, "day-2", createId))).toEqual([true, true, true, undefined]);
+  });
+
+  test("removes only the commute from the old last stop to the next day's first stop", () => {
+    const trip = addPreviousHotel(hintTrip(), "day-2", createId);
+
+    expect(trip.commutes).toEqual({ "hotel:cafe": taxi, "cafe:beach": taxi, "fort:market": taxi });
+  });
+
+  test("throws on an unknown day", () => {
+    expect(() => addPreviousHotel(hintTrip(), "gone", createId)).toThrow("Unknown day: gone");
+  });
+
+  test.each<[string, TripDoc, string]>([
+    ["an inherited stay", hintTrip(), "day-3"],
+    ["a resolved stay", hintTrip(), "day-1"],
+    ["the final day", hintTrip(), "day-4"],
+    ["a day without an earlier hotel", tripWith([[cafe], []]), "day-1"],
+    ["a day without a stay", tripWith([[], []]), "day-1"],
+  ])("throws on %s", (_name, trip, dayId) => {
+    expect(() => addPreviousHotel(trip, dayId, createId)).toThrow(`No previous hotel to offer: ${dayId}`);
+  });
+
+  test("leaves the input trip unchanged", () => {
+    const trip = hintTrip();
+
+    expect(addPreviousHotel(trip, "day-2", createId)).not.toEqual(trip);
+    expect(trip).toEqual(hintTrip());
   });
 });

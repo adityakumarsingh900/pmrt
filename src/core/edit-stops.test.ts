@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ZodError } from "zod";
-import { addStop, deleteStop, moveStop, moveStopDown, moveStopUp, updateStop } from "./edit-stops";
+import { addStop, confirmStay, deleteStop, moveStop, moveStopDown, moveStopUp, updateStop } from "./edit-stops";
 import { tripDocSchema, type Commute, type Stop, type TripDoc } from "./trip";
 
 const taxi: Commute = { mode: "DRIVE", customLabel: "Taxi", customMinutes: 25 };
@@ -304,6 +304,28 @@ describe("moveStopDown", () => {
   });
 });
 
+describe("confirmStay", () => {
+  test("sets stayConfirmed on that stop only, and keeps its details and all commutes", () => {
+    const cafe = place("b", { note: "Go early", isLodging: false });
+    const trip = tripWith([[place("a"), cafe], [place("c")]], ["a:b", "b:c"]);
+
+    expect(confirmStay(trip, "b")).toEqual({
+      ...trip,
+      days: [{ id: "day-1", stops: [place("a"), { ...cafe, stayConfirmed: true }] }, trip.days[1]],
+    });
+  });
+
+  test("returns the same trip when the stop is already confirmed", () => {
+    const trip = fullTrip();
+
+    expect(confirmStay(trip, "b")).toBe(trip);
+  });
+
+  test("throws on an unknown stop", () => {
+    expect(() => confirmStay(fullTrip(), "gone")).toThrow("Unknown stop: gone");
+  });
+});
+
 test.each<[string, (trip: TripDoc) => TripDoc]>([
   ["addStop", (trip) => addStop(trip, { dayId: "day-1", index: 1 }, { label: "Market" }, createId)],
   ["updateStop", (trip) => updateStop(trip, "b", { label: "Picnic" })],
@@ -311,6 +333,7 @@ test.each<[string, (trip: TripDoc) => TripDoc]>([
   ["moveStop", (trip) => moveStop(trip, "b", { dayId: "day-3", index: 2 })],
   ["moveStopUp", (trip) => moveStopUp(trip, "b")],
   ["moveStopDown", (trip) => moveStopDown(trip, "b")],
+  ["confirmStay", (trip) => confirmStay(trip, "c")],
 ])("%s leaves the input trip unchanged", (_name, edit) => {
   const trip = fullTrip();
 
