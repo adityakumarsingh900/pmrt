@@ -31,6 +31,10 @@ Run each one with `pnpm <script>`.
 | `test:e2e` | Builds the app and runs the Playwright tests on port 3100 |
 | `check` | Runs `typecheck`, `lint`, `test` and `test:e2e` in order |
 
+## Component preview
+
+With `pnpm dev` running, <http://localhost:3000/dev/components> shows the theme and the shared components. Normal builds leave the page out. `test:e2e` sets `COMPONENT_PREVIEW=1` to include it, so run `build` again before you deploy.
+
 ## Code boundary
 
 `src/core` must stay free of React, Next.js and browser APIs, and ESLint enforces this: see [src/core/README.md](src/core/README.md).

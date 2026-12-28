@@ -14,6 +14,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `pnpm build && pnpm start --port ${PORT}`,
+    env: { COMPONENT_PREVIEW: "1" },
     url: baseURL,
     timeout: 120_000,
     reuseExistingServer: false,
