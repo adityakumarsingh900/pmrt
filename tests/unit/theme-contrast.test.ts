@@ -10,6 +10,11 @@ function token(name: string) {
   return parseColor(value.trim());
 }
 
+/** The panel under a hovered ghost button, which adds 8% ink. */
+function hoveredPanel(backdrop: string) {
+  return blend({ ...token("ink"), alpha: 0.08 }, blend(token("panel"), token(backdrop)));
+}
+
 const surfaces = {
   card: token("card"),
   "accent-soft": token("accent-soft"),
@@ -19,10 +24,16 @@ const surfaces = {
   "backdrop-light": token("backdrop-light"),
   "panel over backdrop": blend(token("panel"), token("backdrop")),
   "panel over backdrop-light": blend(token("panel"), token("backdrop-light")),
+  "hovered panel over backdrop": hoveredPanel("backdrop"),
+  "hovered panel over backdrop-light": hoveredPanel("backdrop-light"),
 };
 type Surface = keyof typeof surfaces;
 
 const panels: Surface[] = ["panel over backdrop", "panel over backdrop-light"];
+const hoveredPanels: Surface[] = [
+  "hovered panel over backdrop",
+  "hovered panel over backdrop-light",
+];
 const backdrops: Surface[] = ["backdrop", "backdrop-light"];
 
 function pairs(names: string[], on: Surface[]) {
@@ -47,6 +58,7 @@ describe("contrast helper", () => {
 describe("theme contrast", () => {
   test.each([
     ...pairs(["ink", "ink-soft", "accent", "danger"], ["card", "accent-soft", ...panels]),
+    ...pairs(["accent", "ink-soft"], hoveredPanels),
     ...pairs(["on-backdrop", "on-backdrop-soft"], backdrops),
     ...pairs(["on-accent"], ["accent", "danger"]),
   ])("text: %s on %s is at least 4.5:1", (name, surface) => {

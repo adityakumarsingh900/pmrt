@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ButtonDemos } from "./button-demos";
 
 export const metadata: Metadata = { title: "Components" };
 
@@ -86,6 +87,11 @@ export default function ComponentsPage() {
             travel-gap
           </div>
         </div>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-24 font-semibold">Buttons</h2>
+        <ButtonDemos />
       </section>
     </main>
   );
