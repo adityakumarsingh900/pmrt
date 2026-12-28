@@ -5,14 +5,17 @@ import { PhotoOverlay } from "@/components/ui/photo-overlay";
 
 export function SurfaceDemos() {
   return (
-    <Panel as="section" aria-label="Panel demo" className="flex flex-col gap-4 p-4">
-      <p>A panel holds cards and controls.</p>
-      <Card as="article" aria-label="Card demo" className="flex flex-col gap-3 p-4">
-        <p>A card on a panel.</p>
+    <div className="flex flex-col gap-4">
+      <Panel as="section" aria-label="Panel demo" className="flex flex-col gap-4 p-4">
+        <p>A panel holds cards and controls.</p>
+        <Card as="article" aria-label="Card demo" className="flex flex-col gap-3 p-4">
+          <p>A card on a panel.</p>
+          <BadgeRow />
+        </Card>
         <BadgeRow />
-      </Card>
+      </Panel>
       <BadgeRow />
-    </Panel>
+    </div>
   );
 }
 

@@ -28,6 +28,9 @@ export function ButtonDemos() {
         <Button variant="ghost">Ghost</Button>
         <Button variant="danger">Danger</Button>
         <Button disabled>Disabled</Button>
+        <Button disabled variant="secondary">
+          Secondary, disabled
+        </Button>
         <IconButton label="Add">
           <PlusIcon />
         </IconButton>
@@ -37,6 +40,16 @@ export function ButtonDemos() {
         <IconButton label="Close, disabled" disabled>
           <CloseIcon />
         </IconButton>
+      </Group>
+
+      <Group label="Buttons on a card" className="rounded-card bg-card p-4 text-ink">
+        <Button variant="secondary">Secondary</Button>
+        <Button disabled variant="secondary">
+          Secondary, disabled
+        </Button>
+        <Button loading variant="secondary">
+          Secondary, loading
+        </Button>
       </Group>
 
       <Group label="Loading buttons" className="rounded-panel bg-panel p-4 text-ink">

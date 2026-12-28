@@ -139,6 +139,71 @@ test("every button is at least 44 px on a touch screen", async ({ page }, testIn
   }
 });
 
+test("only an enabled secondary button has a visible border", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const accent = "rgb(10, 85, 143)";
+  const none = "rgba(0, 0, 0, 0)";
+  const card = page.getByRole("group", { name: "Buttons on a card" });
+  const panel = page.getByRole("group", { name: "Buttons on a panel" });
+  for (const [button, colour] of [
+    [card.getByRole("button", { name: "Secondary", exact: true }), accent],
+    [card.getByRole("button", { name: "Secondary, loading" }), accent],
+    [card.getByRole("button", { name: "Secondary, disabled" }), none],
+    [panel.getByRole("button", { name: "Primary" }), none],
+    [panel.getByRole("button", { name: "Disabled", exact: true }), none],
+  ] as const) {
+    await expect(button).toHaveCSS("border-width", "1px");
+    await expect(button).toHaveCSS("border-color", colour);
+  }
+});
+
+/** Position and size on the page, which scrolling does not change. */
+function pageBox(locator: Locator) {
+  return locator.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x: x + window.scrollX, y: Math.round(y + window.scrollY), width, height };
+  });
+}
+
+test("a button keeps its size when it becomes loading or disabled", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const form = page.getByRole("form", { name: "Submit demo" });
+  const save = form.getByRole("button", { name: "Save" });
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  const loading = await pageBox(save);
+
+  await form.getByRole("button", { name: "Toggle loading" }).click();
+  await expect(save).not.toHaveAttribute("aria-busy");
+  expect(await pageBox(save)).toEqual(loading);
+
+  const secondary = page
+    .getByRole("group", { name: "Buttons on a panel" })
+    .getByRole("button", { name: "Secondary", exact: true });
+  const enabled = await pageBox(secondary);
+  await secondary.evaluate((element: HTMLButtonElement) => {
+    element.disabled = true;
+  });
+  await expect(secondary).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+  expect(await pageBox(secondary)).toEqual(enabled);
+});
+
+test("only the neutral badge has a visible border, and every tone is the same height", async ({
+  page,
+}) => {
+  await page.goto(PREVIEW_PATH);
+  const demo = page.getByRole("article", { name: "Card demo" });
+  for (const [name, colour] of [
+    ["Balanced", "rgb(169, 191, 208)"],
+    ["Easy", "rgba(0, 0, 0, 0)"],
+    ["Packed", "rgba(0, 0, 0, 0)"],
+  ]) {
+    const badge = demo.getByText(name, { exact: true });
+    await expect(badge).toHaveCSS("border-width", "1px");
+    await expect(badge).toHaveCSS("border-color", colour);
+    expect((await badge.boundingBox())?.height).toBe(22);
+  }
+});
+
 for (const surface of ["the backdrop", "a panel"]) {
   test(`a focused button on ${surface} has a two-tone ring`, async ({ page }) => {
     await page.goto(PREVIEW_PATH);
