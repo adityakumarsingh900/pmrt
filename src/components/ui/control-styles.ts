@@ -3,7 +3,7 @@
 export const CONTROL =
   "rounded-button transition-[background-color,filter] disabled:cursor-not-allowed disabled:bg-accent-soft disabled:text-ink-soft";
 
-// Any darker than 88% drops the secondary button's text below 4.5:1.
+// The filter darkens the text too: at 88% the secondary button's text is still about 5.34:1.
 export const DARKEN_ON_HOVER =
   "enabled:cursor-pointer enabled:hover:brightness-94 enabled:active:brightness-88";
 

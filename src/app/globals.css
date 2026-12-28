@@ -53,6 +53,8 @@
   html {
     background-color: var(--color-backdrop);
     color-scheme: light;
+    /* Keeps the scrollbar's space, so opening a pop-up does not shift the page. */
+    scrollbar-gutter: stable;
   }
 
   /* The page behind an open pop-up does not scroll. */
@@ -78,7 +80,8 @@
     pointer-events: none;
   }
 
-  /* Two tones, so one of them is visible on every surface. */
+  /* Two tones, so one of them is visible on every surface.
+     A shadow-* utility on a focusable element replaces the dark one. */
   :focus-visible {
     outline: 2px solid var(--color-on-backdrop);
     outline-offset: 2px;

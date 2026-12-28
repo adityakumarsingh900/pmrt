@@ -4,8 +4,9 @@ import { contrast, parseColor } from "../unit/contrast";
 const PREVIEW_PATH = "/dev/components";
 
 function horizontalOverflow(page: Page) {
+  // Not the root's `clientWidth`: it can include the space kept for the scrollbar.
   return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    () => document.documentElement.scrollWidth - document.body.offsetWidth,
   );
 }
 
