@@ -89,3 +89,12 @@ export function moveStopDown(trip: TripDoc, stopId: string): TripDoc {
   if (dayIndex === trip.days.length - 1) return trip;
   return moveStop(trip, stopId, { dayId: trip.days[dayIndex + 1].id, index: 0 });
 }
+
+/** "I'm staying here": dismisses the hint for this stop. Returns the same trip when it is already confirmed. */
+export function confirmStay(trip: TripDoc, stopId: string): TripDoc {
+  const { dayIndex, index, stop } = findStop(trip, stopId);
+  if (stop.stayConfirmed) return trip;
+  const day = trip.days[dayIndex];
+  const stops = day.stops.with(index, { ...stop, stayConfirmed: true });
+  return { ...trip, days: trip.days.with(dayIndex, { ...day, stops }) };
+}

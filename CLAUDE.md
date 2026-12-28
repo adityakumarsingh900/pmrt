@@ -69,7 +69,7 @@ Never show arrival times, departure times, start times or time spent at a place.
 - A day with no places keeps the most recent earlier stay.
 - The final day has no night. Show "Trip ends". Nights = days - 1.
 - If the last place is not lodging, still treat it as the stay, but show a quiet hint in the Stay Indicator with two actions:
-  - "Back to [previous hotel]": adds that hotel as the day's last card. Shown only if an earlier lodging exists.
+  - "Back to [previous hotel]": adds that hotel as the day's last card. Shown only if an earlier lodging exists. Not shown when the nearest earlier lodging is a custom card.
   - "I'm staying here": dismisses the hint for that card.
 - A night counts as having no hotel when it has no stay at all, or when its hint is unresolved. Unresolved nights are excluded from the stay count and shown as a gap in the stay timeline.
 - Merge consecutive nights with the same `placeId` into one stay. For custom cards, compare the stop id. Returning to a hotel after staying elsewhere is a separate block, but the stay count counts distinct places.
