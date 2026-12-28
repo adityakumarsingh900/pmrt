@@ -1,4 +1,5 @@
 import { removeBrokenCommutes } from "./commutes";
+import { sameFields } from "./same-fields";
 import { stopSchema, type Stop, type TripDoc } from "./trip";
 
 export type StopDetails = Omit<Stop, "id" | "stayConfirmed">;
@@ -41,7 +42,7 @@ export function addStop(
 
 /**
  * Replaces all details of a stop. A different place also clears "I'm staying here" and the commutes on both sides.
- * Throws a ZodError when the details are invalid, such as a blank label.
+ * Returns the same trip when nothing changes. Throws a ZodError when the details are invalid, such as a blank label.
  */
 export function updateStop(trip: TripDoc, stopId: string, details: StopDetails): TripDoc {
   const { dayIndex, index, stop } = findStop(trip, stopId);
@@ -51,6 +52,8 @@ export function updateStop(trip: TripDoc, stopId: string, details: StopDetails):
     id: stopId,
     stayConfirmed: samePlace ? stop.stayConfirmed : undefined,
   });
+  if (sameFields(stop, updated)) return trip;
+
   const day = trip.days[dayIndex];
   const days = trip.days.with(dayIndex, { ...day, stops: day.stops.with(index, updated) });
   if (samePlace) return { ...trip, days };

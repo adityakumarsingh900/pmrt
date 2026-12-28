@@ -1,0 +1,132 @@
+import { createStore } from "zustand/vanilla";
+import { setCommute } from "@/core/commutes";
+import { createTrip } from "@/core/create-trip";
+import * as stops from "@/core/edit-stops";
+import type { StopDetails, StopPosition } from "@/core/edit-stops";
+import { routeKey, tripLegs, type Route, type RouteRequest, type RouteResults } from "@/core/legs";
+import { renameTrip } from "@/core/rename-trip";
+import { addPreviousHotel } from "@/core/stays";
+import type { Commute, NewTrip, TripDoc } from "@/core/trip";
+import { changeTripLength, type TripLengthResult } from "@/core/trip-length";
+import type { RouteProvider } from "@/providers/types";
+import type { TripStorage } from "./trip-storage";
+
+export const MAX_UNDO_STEPS = 50;
+
+export type TripState = {
+  trip: TripDoc | null;
+  past: TripDoc[]; // oldest first, for undo
+  routes: RouteResults;
+  loadStatus: "pending" | "ready" | "invalid"; // "invalid": the saved trip could not be read
+  saveStatus: "idle" | "saved" | "failed";
+
+  /** Reads the saved trip. Only the first call has an effect. */
+  load(): void;
+  /** Replaces the current trip and clears undo. */
+  createTrip(input: NewTrip): void;
+  undo(): void;
+
+  // Edits throw when no trip is open or the input is invalid. The trip is then unchanged.
+  renameTrip(title: string): void;
+  addStop(position: StopPosition, details: StopDetails): void;
+  updateStop(stopId: string, details: StopDetails): void;
+  deleteStop(stopId: string): void;
+  moveStop(stopId: string, position: StopPosition): void;
+  moveStopUp(stopId: string): void;
+  moveStopDown(stopId: string): void;
+  confirmStay(stopId: string): void;
+  addPreviousHotel(dayId: string): void;
+  setCommute(fromStopId: string, toStopId: string, commute: Commute | undefined): void;
+  /** When the result is not `ok`, nothing changed. Ask the user, then call again with `moveStops: true`. */
+  changeTripLength(dayCount: number, options?: { moveStops?: boolean }): TripLengthResult;
+};
+
+type Dependencies = { storage: TripStorage; routeProvider: RouteProvider; createId: () => string };
+
+export function createTripStore({ storage, routeProvider, createId }: Dependencies) {
+  return createStore<TripState>()((set, get) => {
+    const running = new Set<string>();
+
+    async function requestRoute(request: RouteRequest) {
+      const key = routeKey(request);
+      running.add(key);
+      let route: Route | null = null; // a failure is stored as "no route", so the user can add a time
+      try {
+        route = await routeProvider.getRoute(request);
+      } catch {}
+      running.delete(key);
+      set((state) => ({ routes: { ...state.routes, [key]: route } }));
+    }
+
+    function requestMissingRoutes() {
+      const { trip, routes } = get();
+      if (!trip) return;
+      for (const { time } of tripLegs(trip, routes).flat()) {
+        if (time.kind === "loading" && !running.has(routeKey(time.request))) void requestRoute(time.request);
+      }
+    }
+
+    function openTrip(): TripDoc {
+      const { trip } = get();
+      if (!trip) throw new Error("No trip is open");
+      return trip;
+    }
+
+    function show(trip: TripDoc, past: TripDoc[]) {
+      set({ trip, past, saveStatus: storage.save(trip) ? "saved" : "failed" });
+      requestMissingRoutes();
+    }
+
+    function commit(change: (trip: TripDoc) => TripDoc) {
+      const trip = openTrip();
+      const next = change(trip);
+      if (next !== trip) show(next, [...get().past, trip].slice(-MAX_UNDO_STEPS));
+    }
+
+    return {
+      trip: null,
+      past: [],
+      routes: {},
+      loadStatus: "pending",
+      saveStatus: "idle",
+
+      load() {
+        if (get().loadStatus !== "pending") return;
+        const result = storage.load();
+        if (result.kind === "loaded") {
+          set({ trip: result.trip, loadStatus: "ready", saveStatus: "saved" });
+          requestMissingRoutes();
+        } else {
+          set({ loadStatus: result.kind === "invalid" ? "invalid" : "ready" });
+        }
+      },
+      createTrip(input) {
+        const trip = createTrip(input, createId);
+        set({ loadStatus: "ready" });
+        show(trip, []);
+      },
+      undo() {
+        const { past } = get();
+        const previous = past.at(-1);
+        if (previous) show(previous, past.slice(0, -1));
+      },
+
+      renameTrip: (title) => commit((trip) => renameTrip(trip, title)),
+      addStop: (position, details) => commit((trip) => stops.addStop(trip, position, details, createId)),
+      updateStop: (stopId, details) => commit((trip) => stops.updateStop(trip, stopId, details)),
+      deleteStop: (stopId) => commit((trip) => stops.deleteStop(trip, stopId)),
+      moveStop: (stopId, position) => commit((trip) => stops.moveStop(trip, stopId, position)),
+      moveStopUp: (stopId) => commit((trip) => stops.moveStopUp(trip, stopId)),
+      moveStopDown: (stopId) => commit((trip) => stops.moveStopDown(trip, stopId)),
+      confirmStay: (stopId) => commit((trip) => stops.confirmStay(trip, stopId)),
+      addPreviousHotel: (dayId) => commit((trip) => addPreviousHotel(trip, dayId, createId)),
+      setCommute: (fromStopId, toStopId, commute) =>
+        commit((trip) => setCommute(trip, fromStopId, toStopId, commute)),
+      changeTripLength(dayCount, options) {
+        const result = changeTripLength(openTrip(), dayCount, createId, options);
+        if (result.ok) commit(() => result.trip);
+        return result;
+      },
+    };
+  });
+}

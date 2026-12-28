@@ -21,7 +21,7 @@ export const stopSchema = z.strictObject({
   stayConfirmed: z.boolean().optional(), // user chose "I'm staying here"
 });
 
-const commuteSchema = z.strictObject({
+export const commuteSchema = z.strictObject({
   mode: z.enum(["DRIVE", "TRANSIT", "WALK", "BICYCLE"]),
   customLabel: z.string().optional(),
   customMinutes: z.number().int().nonnegative().optional(),
