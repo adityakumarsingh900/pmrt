@@ -40,9 +40,18 @@ export function Dialog({ open, onClose, title, children, footer }: DialogProps) 
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      onCancel={(event) => {
+        // A file input inside the dialog also sends `cancel`, and that one bubbles.
+        if (event.target !== event.currentTarget) return;
+        // Escape. Tell the parent now: until the late `close` event, `open` would still be
+        // true, and pressing the opener again would do nothing. The effect closes the dialog.
+        event.preventDefault();
+        onClose();
+      }}
       onClose={(event) => {
-        // The event arrives late: by now the parent may have closed the dialog, or it may be
-        // open again. Only Escape leaves it closed while `open` is still true.
+        // A fallback, for when the browser closes the dialog without a `cancel` event. This
+        // event arrives late: by now the parent may have closed the dialog, or it may be open
+        // again. Only the browser leaves it closed while `open` is still true.
         if (open && !event.currentTarget.open) onClose();
       }}
       // `open:flex`, because a plain `flex` would show the closed dialog.

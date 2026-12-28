@@ -370,6 +370,99 @@ test("a pop-up focuses its marked field and starts fresh each time", async ({ pa
   await expect(field).toHaveValue("");
 });
 
+test("a pop-up can be reopened before the close event of the last Escape", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const { group, dialog } = await openDialog(page, "Form demo");
+  const field = dialog.getByRole("textbox", { name: "Place" });
+  await page.keyboard.type("Lisbon");
+  await expect(field).toHaveValue("Lisbon");
+
+  // Hold the event back, so that the next key press always comes first.
+  await page.evaluate(() => {
+    window.addEventListener(
+      "close",
+      (event) => {
+        event.stopImmediatePropagation();
+        document.documentElement.dataset.closeHeld = "true";
+      },
+      { capture: true, once: true },
+    );
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("html")).toHaveAttribute("data-close-held", "true");
+  await expect(dialog).toBeHidden();
+  await openDialog(page, "Form demo");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+
+  // The late event must not close the pop-up again.
+  await dialog.evaluate((element) => {
+    element.dispatchEvent(new Event("close"));
+  });
+  await expect(dialog).toBeVisible();
+  await expect(group.getByText("Closes: 1")).toBeAttached();
+});
+
+test("two quick Escapes close a pop-up once", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const { group, opener, dialog } = await openDialog(page, "Confirmation demo");
+  await Promise.all([page.keyboard.press("Escape"), page.keyboard.press("Escape")]);
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  await expect(group.getByText("Closes: 1")).toBeVisible();
+});
+
+test("a pop-up closes once when the browser does not let the page stop it", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  // Chromium lets a page stop only one Escape until the user does something else. Use that up,
+  // so that the second Escape is one the page cannot stop.
+  await page.evaluate(() => {
+    let presses = 0;
+    window.addEventListener(
+      "cancel",
+      (event) => {
+        presses += 1;
+        document.documentElement.dataset.cancel = `${presses} ${event.cancelable}`;
+        if (presses > 1) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
+  });
+  const { group, opener, dialog } = await openDialog(page, "Confirmation demo");
+  // Nothing between these two: Playwright's own scripts count as the user doing something.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("data-cancel", "2 false");
+  await expect(opener).toBeFocused();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  await expect(group.getByText("Closes: 1")).toBeVisible();
+});
+
+test("a pop-up closed without a cancel event still tells its parent once", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const { group, opener, dialog } = await openDialog(page, "Confirmation demo");
+  await dialog.evaluate((element: HTMLDialogElement) => element.close());
+  await expect(group.getByText("Closes: 1")).toBeVisible();
+  await expect(opener).toBeFocused();
+  await openDialog(page, "Confirmation demo");
+});
+
+test("a cancel event from inside a pop-up leaves it open", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const { group, dialog } = await openDialog(page, "Form demo");
+  // What a file input sends when its file picker is dismissed.
+  await dialog.getByRole("textbox", { name: "Place" }).evaluate((element) => {
+    element.dispatchEvent(new Event("cancel", { bubbles: true }));
+  });
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  await expect(dialog).toBeVisible();
+  await expect(group.getByText("Closes: 0")).toBeAttached();
+});
+
 test("a pop-up is named by its title", async ({ page }) => {
   await page.goto(PREVIEW_PATH);
   const { dialog } = await openDialog(page, "Confirmation demo");
