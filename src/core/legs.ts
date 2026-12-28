@@ -65,3 +65,16 @@ export function tripLegs(trip: Pick<TripDoc, "days" | "commutes">, routes: Route
     }),
   );
 }
+
+export type DayTravel = {
+  minutes: number;
+  partial: boolean; // at least one leg has no time yet
+};
+
+/** Adds up one day's legs from `tripLegs`, including its day commute. */
+export function dayTravel(legs: Leg[]): DayTravel {
+  return {
+    minutes: legs.reduce((total, { time }) => total + (time.kind === "known" ? time.minutes : 0), 0),
+    partial: legs.some(({ time }) => time.kind === "loading" || time.kind === "missing"),
+  };
+}
