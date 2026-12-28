@@ -85,3 +85,41 @@ describe("tripStays", () => {
     expect(tripStays(tripWith([[], [], []]))).toEqual([none, none, tripEnds]);
   });
 });
+
+describe("tripStays previous hotel", () => {
+  const beach = place("beach");
+  const olderHotel = place("older-hotel", { isLodging: true });
+  const customHotel: Stop = { id: "custom-hotel", label: "Friend's house", isLodging: true };
+  const confirmed = place("confirmed", { stayConfirmed: true });
+
+  test.each<[string, Stop[][], number]>([
+    ["from the previous day", [[hotel], [cafe], []], 1],
+    ["from further back, across empty days", [[hotel], [], [], [cafe], []], 3],
+    ["from earlier the same day", [[hotel, cafe, beach], []], 0],
+    ["that is the nearest of two on different days", [[olderHotel], [hotel], [cafe], []], 2],
+    ["that is the nearest of two on the same day", [[olderHotel, hotel, cafe], []], 0],
+    ["past a confirmed place that is not lodging", [[hotel], [confirmed], [cafe], []], 2],
+  ])("offers a hotel %s", (_name, days, night) => {
+    expect(tripStays(tripWith(days))[night]).toMatchObject({ resolved: false, previousHotel: hotel });
+  });
+
+  test.each<[string, Stop[][], number]>([
+    ["there is no earlier lodging", [[cafe], [beach], []], 1],
+    ["the only lodging comes later in the trip", [[cafe], [hotel], []], 0],
+    ["the only earlier place is confirmed but not lodging", [[confirmed], [cafe], []], 1],
+    ["the nearest lodging is a custom card", [[customHotel], [cafe], []], 1],
+    ["a custom card is nearer than an older hotel", [[hotel], [customHotel], [cafe], []], 2],
+    ["the stay is lodging", [[olderHotel], [hotel], []], 1],
+    ["the stay is confirmed", [[hotel], [confirmed], []], 1],
+    ["the stay is inherited", [[hotel], [cafe], [], []], 2],
+  ])("offers nothing when %s", (_name, days, night) => {
+    const stay = tripStays(tripWith(days))[night];
+
+    expect(stay.kind).toBe("stay");
+    expect(stay).not.toHaveProperty("previousHotel");
+  });
+
+  test("offers nothing on the final day", () => {
+    expect(tripStays(tripWith([[hotel], [cafe]]))[1]).toEqual(tripEnds);
+  });
+});
