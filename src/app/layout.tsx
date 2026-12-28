@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { Albert_Sans } from "next/font/google";
 import "./globals.css";
+
+const albertSans = Albert_Sans({ subsets: ["latin"], variable: "--font-albert-sans" });
 
 export const metadata: Metadata = {
   title: "Itinerary Studio",
@@ -8,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className={`${albertSans.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

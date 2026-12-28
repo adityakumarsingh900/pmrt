@@ -1,24 +1,82 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Only the design's own colours and text sizes exist as utilities. */
+  --color-*: initial;
+  --text-*: initial;
+
+  --color-backdrop: #0f3a5c;
+  --color-backdrop-light: #1f5c8c;
+  --color-panel: rgba(236, 244, 250, 0.90);
+  --color-card: #ffffff;
+  --color-ink: #0b2134;
+  --color-ink-soft: #3f566a;
+  --color-on-backdrop: #ffffff;
+  --color-on-backdrop-soft: #e1edf6;
+  --color-accent: #0a558f;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: #d2e4f2;
+  /* Dividers only. Too faint for the edge of a control. */
+  --color-line: #a9bfd0;
+  --color-field-line: #3f566a;
+  /* Only on panels and cards. Too dark to read on the backdrop. */
+  --color-danger: #b3261e;
+
+  --text-13: 13px;
+  --text-13--line-height: 18px;
+  --text-14: 14px;
+  --text-14--line-height: 20px;
+  --text-15: 15px;
+  --text-15--line-height: 22px;
+  --text-16: 16px;
+  --text-16--line-height: 24px;
+  --text-24: 24px;
+  --text-24--line-height: 30px;
+  --text-32: 32px;
+  --text-32--line-height: 38px;
+
+  --radius-panel: 22px;
+  --radius-card: 16px;
+  --radius-button: 12px;
+
+  --spacing-stop-card: 172px;
+  --spacing-travel-gap: 112px;
+
+  --shadow-card: 0 4px 14px rgba(8, 30, 50, 0.18);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --font-sans: var(--font-albert-sans), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background-color: var(--color-backdrop);
+    color-scheme: light;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* No background here: it would cover the gradient below. */
+  body {
+    color: var(--color-on-backdrop);
+    font-size: var(--text-15);
+    line-height: var(--text-15--line-height);
+  }
+
+  /* A fixed element, because `background-attachment: fixed` is unreliable on iPhones.
+     No part may be lighter than #2a6a9c, or on-backdrop-soft drops below 4.5:1. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-image: linear-gradient(160deg, var(--color-backdrop-light), var(--color-backdrop));
+    pointer-events: none;
+  }
+
+  /* Two tones, so one of them is visible on every surface. */
+  :focus-visible {
+    outline: 2px solid var(--color-on-backdrop);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-ink);
+  }
 }
