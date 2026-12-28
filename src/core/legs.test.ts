@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { moveStop } from "./edit-stops";
 import { dayTravel, routeKey, tripLegs, type LegTime, type Route, type RouteResults } from "./legs";
 import type { Commute, Stop, TripDoc } from "./trip";
 
@@ -91,6 +92,39 @@ describe("tripLegs", () => {
   test("ignores a customization for the reverse direction", () => {
     const [[leg]] = tripLegs(tripWith([[a, b]], { "b:a": { mode: "WALK", customLabel: "Riverside path" } }), {});
     expect(leg).toEqual({ key: "a:b", from: a, to: b, isDayCommute: false, mode: "DRIVE", time: loading(a, b) });
+  });
+});
+
+describe("tripLegs after moveStop", () => {
+  const trip: TripDoc = {
+    version: 1,
+    title: "Trip",
+    destination: { placeId: "place-destination", label: "Destination" },
+    startDate: "2027-01-10",
+    ...tripWith([[a, b], [c]], { "a:b": { mode: "WALK", customLabel: "Riverside path", customMinutes: 40 } }),
+    checklist: [],
+    notes: "",
+  };
+
+  test("returns the new legs without the broken customization", () => {
+    expect(tripLegs(trip, {})[0][0]).toMatchObject({ mode: "WALK", customLabel: "Riverside path" });
+
+    const moved = moveStop(trip, "b", { dayId: "day-2", index: 1 });
+    expect(tripLegs(moved, {})).toEqual([
+      [],
+      [
+        { key: "a:c", from: a, to: c, isDayCommute: true, mode: "DRIVE", time: loading(a, c) },
+        { key: "c:b", from: c, to: b, isDayCommute: false, mode: "DRIVE", time: loading(c, b) },
+      ],
+    ]);
+  });
+
+  test("does not bring the customization back when the stop is moved back", () => {
+    const moved = moveStop(trip, "b", { dayId: "day-2", index: 1 });
+    const movedBack = moveStop(moved, "b", { dayId: "day-1", index: 1 });
+    expect(tripLegs(movedBack, {})[0]).toEqual([
+      { key: "a:b", from: a, to: b, isDayCommute: false, mode: "DRIVE", time: loading(a, b) },
+    ]);
   });
 });
 
