@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ButtonDemos } from "./button-demos";
+import { PhotoOverlayDemos, SurfaceDemos } from "./surface-demos";
 import { TextFieldDemos } from "./text-field-demos";
 
 export const metadata: Metadata = { title: "Components" };
@@ -98,6 +99,16 @@ export default function ComponentsPage() {
       <section>
         <h2 className="mb-4 text-24 font-semibold">Text fields</h2>
         <TextFieldDemos />
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-24 font-semibold">Panel, card and badge</h2>
+        <SurfaceDemos />
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-24 font-semibold">Photo overlay</h2>
+        <PhotoOverlayDemos />
       </section>
     </main>
   );
