@@ -8,7 +8,7 @@ export function createTrip(input: NewTrip, createId: () => string): TripDoc {
     version: 1,
     title: `Trip to ${destination.label}`,
     destination,
-    startDate,
+    ...(startDate !== undefined && { startDate }), // no key at all without a date
     days: Array.from({ length: dayCount }, () => ({ id: createId(), stops: [] })),
     commutes: {},
     checklist: createDefaultChecklist(createId),

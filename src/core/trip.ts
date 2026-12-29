@@ -44,7 +44,7 @@ export const tripDocSchema = z.strictObject({
   version: z.literal(1),
   title: z.string(), // may be empty, so clearing it while renaming does not block autosave
   destination: destinationSchema,
-  startDate: z.iso.date(),
+  startDate: z.iso.date().optional(), // absent when the user left it empty
   days: z
     .array(daySchema)
     .min(1)
@@ -58,7 +58,7 @@ export const tripDocSchema = z.strictObject({
 
 export const newTripSchema = z.strictObject({
   destination: destinationSchema,
-  startDate: z.iso.date(),
+  startDate: z.iso.date().optional(),
   dayCount: dayCountSchema,
 });
 

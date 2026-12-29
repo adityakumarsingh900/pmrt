@@ -16,9 +16,18 @@ export function weekday(isoDate: string): number {
   return toUtc(isoDate).getUTCDay();
 }
 
-export function tripDates(trip: Pick<TripDoc, "startDate" | "days">) {
+/** Both dates are YYYY-MM-DD. Today itself is not past. */
+export function isPastDate(date: string, today: string): boolean {
+  return date < today;
+}
+
+/** Returns null when the trip has no start date. Callers then show Day 1, Day 2 and so on. */
+export function tripDates(trip: Pick<TripDoc, "startDate" | "days">): { date: string; weekday: number }[] | null {
+  const { startDate } = trip;
+  if (startDate === undefined) return null;
+
   return trip.days.map((_, index) => {
-    const date = addDays(trip.startDate, index);
+    const date = addDays(startDate, index);
     return { date, weekday: weekday(date) };
   });
 }

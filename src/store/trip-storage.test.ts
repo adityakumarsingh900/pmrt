@@ -55,6 +55,16 @@ describe("saving and loading", () => {
     expect(tripStorage.load()).toEqual({ kind: "loaded", trip });
   });
 
+  test("loads a trip without a start date back unchanged", () => {
+    const trip = buildTrip();
+    delete trip.startDate;
+    expect(tripStorage.save(trip)).toBe(true);
+
+    const result = tripStorage.load();
+    expect(result).toEqual({ kind: "loaded", trip });
+    expect(result).not.toHaveProperty("trip.startDate");
+  });
+
   test("is empty when nothing is saved", () => {
     expect(tripStorage.load()).toEqual({ kind: "empty" });
   });

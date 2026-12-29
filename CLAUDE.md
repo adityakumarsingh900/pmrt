@@ -19,7 +19,9 @@ When a feature adds typing or decisions for the user, prefer a sensible default 
 ## Screens
 
 ### 1. Home
-- Short explanation of the app next to one form: destination, start date, number of days (1 to 30).
+- Large photo banner with a short explanation of the app and one form: destination, start date (optional), number of days (1 to 30).
+- The start date is pre-filled with tomorrow and can be cleared. The form rejects past dates, but a saved trip still opens after its start date has passed.
+- Destination cards with photos sit below the form. Choosing one fills in the destination.
 - Destination autocomplete shows a photo thumbnail and a location preview after selection.
 - Submitting opens the planner. Target: planning within 10 seconds.
 - If a trip is already saved on this device, offer "Continue planning".
@@ -28,7 +30,8 @@ When a feature adds typing or decisions for the user, prefer a sensible default 
 Header: editable trip name, destination, total days, and a Planner / Dashboard switch. Both views read the same trip state.
 
 **Desktop: horizontal day boards**
-- Sticky left column: date, weekday, Stay Indicator.
+- Sticky left column: date, weekday, Stay Indicator. See "Trips without a start date".
+- Place cards reuse the shared photo card from Home.
 - Each day is a left-to-right row of place cards.
 - Drag to reorder within a day or move to another day.
 - An inline `+` between cards, and at both ends, inserts a stop there.
@@ -63,6 +66,11 @@ Each day in the journey shows: date, pace badge, total travel time, stop chips w
 
 ### No clock times
 Never show arrival times, departure times, start times or time spent at a place. Time appears only as travel duration: on connectors and in travel totals.
+
+### Trips without a start date
+- Days are called Day 1, Day 2 and so on, on every screen and in print. Show no dates or weekdays.
+- Everything else works the same: stays, nights, travel times and totals.
+- The start date can be added, changed or cleared later from the planner header.
 
 ### Smart Stay
 - The last place on a day is that night's stay.
@@ -129,7 +137,7 @@ type TripDoc = {
   version: 1;
   title: string;
   destination: { placeId: string; label: string };
-  startDate: string; // YYYY-MM-DD, a local date with no time zone
+  startDate?: string; // YYYY-MM-DD, a local date with no time zone; absent when the user left it empty
   days: Day[];
   commutes: Record<string, Commute>; // key: `${fromStopId}:${toStopId}`, only when customized
   checklist: ChecklistItem[];

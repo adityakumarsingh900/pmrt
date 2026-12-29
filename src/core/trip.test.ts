@@ -38,6 +38,12 @@ function withCommute(key: string, commute: object = { mode: "WALK" }) {
   return { ...validTrip(), commutes: { [key]: commute } };
 }
 
+function withoutStartDate() {
+  const trip = validTrip();
+  delete trip.startDate;
+  return trip;
+}
+
 function withoutNotes() {
   const trip: Partial<TripDoc> = validTrip();
   delete trip.notes;
@@ -50,6 +56,7 @@ describe("tripDocSchema", () => {
     ["an empty title", { ...validTrip(), title: "" }],
     ["a custom stop without placeId", withStop({ id: "stop-1", label: "Picnic" })],
     ["a commute key for missing stops", withCommute("gone-1:gone-2")],
+    ["a missing start date", withoutStartDate()],
     ["a past start date", { ...validTrip(), startDate: "2001-03-04" }],
     ["1 day", { ...validTrip(), days: emptyDays(1) }],
     ["30 days", { ...validTrip(), days: emptyDays(MAX_DAYS) }],
@@ -68,6 +75,7 @@ describe("tripDocSchema", () => {
     ["31 days", { ...validTrip(), days: emptyDays(31) }, ["days"]],
     ["an impossible date", { ...validTrip(), startDate: "2027-02-29" }, ["startDate"]],
     ["an unpadded date", { ...validTrip(), startDate: "2027-1-5" }, ["startDate"]],
+    ["an empty date", { ...validTrip(), startDate: "" }, ["startDate"]],
     ["an unknown commute mode", withCommute("a:b", { mode: "FLY" }), ["commutes", "a:b", "mode"]],
     [
       "negative customMinutes",
@@ -126,5 +134,18 @@ describe("newTripSchema", () => {
   test.each([0, 31, 1.5])("rejects a dayCount of %s", (dayCount) => {
     const result = newTripSchema.safeParse({ ...input, dayCount });
     expect(result.error?.issues.map((issue) => issue.path)).toEqual([["dayCount"]]);
+  });
+
+  test("accepts a missing start date", () => {
+    expect(newTripSchema.safeParse({ destination: input.destination, dayCount: 3 }).success).toBe(true);
+  });
+
+  test.each([
+    ["an impossible", "2027-02-29"],
+    ["an unpadded", "2027-1-5"],
+    ["an empty", ""],
+  ])("rejects %s start date", (_name, startDate) => {
+    const result = newTripSchema.safeParse({ ...input, startDate, dayCount: 3 });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["startDate"]]);
   });
 });
