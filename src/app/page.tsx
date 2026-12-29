@@ -1,7 +1,19 @@
+import { ExampleDay } from "@/components/home/example-day";
+import { HomeBanner } from "@/components/home/home-banner";
+import { PhotoCredits } from "@/components/home/photo-credits";
+
 export default function HomePage() {
   return (
-    <main>
-      <h1 className="sr-only">Itinerary Studio</h1>
-    </main>
+    // `isolate` keeps the banner photo behind the content, but above the page's backdrop.
+    <div className="relative isolate">
+      <div className="mx-auto max-w-[1280px] px-4 pb-8 md:px-12 md:pb-10">
+        <main>
+          <HomeBanner />
+          {/* The trip form and the destination cards go here. */}
+          <ExampleDay />
+        </main>
+        <PhotoCredits />
+      </div>
+    </div>
   );
 }
