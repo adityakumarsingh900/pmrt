@@ -20,6 +20,14 @@ export function PlusIcon() {
   return <Icon path="M8 3.5v9M3.5 8h9" />;
 }
 
+export function MinusIcon() {
+  return <Icon path="M3.5 8h9" />;
+}
+
+export function CheckIcon() {
+  return <Icon path="M3.5 8.5l3 3 6-6.5" />;
+}
+
 export function CloseIcon() {
   return <Icon path="M4.5 4.5l7 7M11.5 4.5l-7 7" />;
 }

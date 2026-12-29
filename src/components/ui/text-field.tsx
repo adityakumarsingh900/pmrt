@@ -20,6 +20,7 @@ export function TextField({
   id,
   className = "",
   "aria-describedby": describedBy,
+  "aria-invalid": invalid,
   ...props
 }: TextFieldProps) {
   const generatedId = useId();
@@ -40,7 +41,7 @@ export function TextField({
         {...props}
         id={inputId}
         aria-describedby={[describedBy, hintId, errorId].filter(Boolean).join(" ") || undefined}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={error ? true : invalid}
         // 16 px on every device, because iPhones zoom in on smaller text.
         className={`min-h-11 min-w-0 appearance-none rounded-button py-2 text-16 text-ink placeholder:text-ink-soft disabled:cursor-not-allowed disabled:bg-accent-soft disabled:text-ink-soft ${bare ? BARE : boxed}`}
       />
