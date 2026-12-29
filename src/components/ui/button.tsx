@@ -2,6 +2,7 @@
 
 import type { ComponentProps, MouseEvent } from "react";
 import { CONTROL, DARKEN_ON_HOVER, TINT_ON_HOVER } from "./control-styles";
+import { Spinner } from "./spinner";
 
 type ButtonProps = ComponentProps<"button"> & {
   /** `ghost` is only for panels and cards. */
@@ -45,14 +46,5 @@ export function Button({
       {loading && <Spinner />}
       {children}
     </button>
-  );
-}
-
-function Spinner() {
-  return (
-    <span
-      aria-hidden
-      className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
-    />
   );
 }
