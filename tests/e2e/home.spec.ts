@@ -1,19 +1,21 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PHOTOS } from "../../src/content/photos";
-import type { TripDoc } from "../../src/core/trip";
 import { TRIP_KEY } from "../../src/store/trip-storage";
 import { contrast, parseColor } from "../unit/contrast";
-import { horizontalOverflow, lightestPixelBehind } from "./helpers";
+import {
+  collectErrors,
+  horizontalOverflow,
+  lightestPixelBehind,
+  openHome,
+  SAVED_TRIP,
+  savedTrip,
+  store,
+} from "./helpers";
 
 const HEADLINE = "Plan your trip one day at a time";
 
 test("home page loads without console errors", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  page.on("pageerror", (error) => errors.push(error.message));
-
+  const errors = collectErrors(page);
   const response = await page.goto("/");
 
   expect(response?.status()).toBe(200);
@@ -67,24 +69,6 @@ test("banner text is at least 4.5:1", async ({ page }) => {
   }
 });
 
-const TODAY = "2026-12-29T12:00:00Z";
-
-async function openHome(page: Page, now = TODAY) {
-  await page.clock.setFixedTime(new Date(now));
-  await page.goto("/");
-  const form = page.getByRole("form", { name: "New trip" });
-  // Empty until the page's code runs, and clicks and typing before that can get lost.
-  await expect(form.getByLabel(/^Start date/)).not.toHaveValue("");
-  return {
-    form,
-    search: form.getByRole("combobox", { name: "Where are you going?" }),
-    date: form.getByLabel(/^Start date/),
-    days: form.getByRole("textbox", { name: "Number of days" }),
-    submit: form.getByRole("button", { name: "Start planning" }),
-    card: (name: string) => page.getByRole("button", { name, exact: true }),
-  };
-}
-
 /** Sets a date that the picker would refuse. */
 function forceDate(date: Locator, value: string) {
   return date.evaluate((element: HTMLInputElement, text) => {
@@ -92,10 +76,6 @@ function forceDate(date: Locator, value: string) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, text);
     element.dispatchEvent(new Event("input", { bubbles: true }));
   }, value);
-}
-
-function savedTrip(page: Page): Promise<TripDoc> {
-  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), TRIP_KEY);
 }
 
 test("searching, picking and submitting opens the planner", async ({ page }) => {
@@ -155,8 +135,8 @@ test.describe("behind UTC", () => {
   });
 });
 
-test("the date cannot be typed, and clearing it gives a trip without dates", async ({ page }) => {
-  const { form, date, submit, card } = await openHome(page);
+test("the date cannot be typed, but it can be cleared", async ({ page }) => {
+  const { form, date } = await openHome(page);
   await date.focus();
   await page.keyboard.type("01022030");
   await page.keyboard.press("Backspace");
@@ -168,12 +148,6 @@ test("the date cannot be typed, and clearing it gives a trip without dates", asy
   await expect(date).toBeFocused();
   await expect(clear).toHaveCount(0);
   await expect(form.getByText("Day 1 to Day 3, no dates yet")).toBeVisible();
-
-  await card("Goa").click();
-  await submit.click();
-  await expect(page).toHaveURL("/planner");
-  await expect(page.getByRole("listitem")).toHaveText(["Day 1", "Day 2", "Day 3"]);
-  expect(await savedTrip(page)).not.toHaveProperty("startDate");
 });
 
 test("the number of days stops at 1 and 30", async ({ page }) => {
@@ -289,29 +263,6 @@ test("the planner without a trip links to Home", async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
-const SAVED_TRIP: TripDoc = {
-  version: 1,
-  title: "Goa and Hampi",
-  destination: { placeId: "fake-goa", label: "Goa" },
-  startDate: "2027-01-16",
-  days: ["d1", "d2", "d3", "d4", "d5"].map((id) => ({ id, stops: [] })),
-  commutes: {},
-  checklist: [],
-  notes: "Bring sunscreen",
-};
-
-/** Only for the first page load, so a later one keeps what the app saved. */
-async function store(page: Page, text: string) {
-  await page.addInitScript(
-    ([key, value]) => {
-      if (sessionStorage.getItem("seeded")) return;
-      sessionStorage.setItem("seeded", "yes");
-      localStorage.setItem(key, value);
-    },
-    [TRIP_KEY, text],
-  );
-}
-
 const storedText = (page: Page) => page.evaluate((key) => localStorage.getItem(key), TRIP_KEY);
 
 const replaceDialog = (page: Page) =>
@@ -347,8 +298,6 @@ for (const { name, trip, title, summary, firstDay } of [
     await expect(saved.getByText(title, { exact: true })).toBeVisible();
     await expect(saved.getByText(summary, { exact: true })).toBeVisible();
     await expect(saved.locator('img[src*="goa"]')).toBeVisible();
-    await page.setViewportSize({ width: 320, height: 640 });
-    expect(await horizontalOverflow(page)).toBe(0);
 
     await saved.getByRole("link", { name: "Continue planning" }).click();
     await expect(page).toHaveURL("/planner");

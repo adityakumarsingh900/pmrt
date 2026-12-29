@@ -1,4 +1,16 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import type { TripDoc } from "../../src/core/trip";
+import { TRIP_KEY } from "../../src/store/trip-storage";
+
+/** Call before opening a page. The list grows as errors happen. */
+export function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
 
 export function horizontalOverflow(page: Page) {
   // Not the root's `clientWidth`: it can include the space kept for the scrollbar.
@@ -34,4 +46,49 @@ export async function lightestPixelBehind(page: Page, text: Locator) {
     return lightest;
   }, png);
   return { r, g, b, alpha: 1 };
+}
+
+const TODAY = "2026-12-29T12:00:00Z";
+
+export async function openHome(page: Page, now = TODAY) {
+  await page.clock.setFixedTime(new Date(now));
+  await page.goto("/");
+  const form = page.getByRole("form", { name: "New trip" });
+  // Empty until the page's code runs, and clicks and typing before that can get lost.
+  await expect(form.getByLabel(/^Start date/)).not.toHaveValue("");
+  return {
+    form,
+    search: form.getByRole("combobox", { name: "Where are you going?" }),
+    date: form.getByLabel(/^Start date/),
+    days: form.getByRole("textbox", { name: "Number of days" }),
+    submit: form.getByRole("button", { name: "Start planning" }),
+    card: (name: string) => page.getByRole("button", { name, exact: true }),
+  };
+}
+
+export function savedTrip(page: Page): Promise<TripDoc> {
+  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), TRIP_KEY);
+}
+
+export const SAVED_TRIP: TripDoc = {
+  version: 1,
+  title: "Goa and Hampi",
+  destination: { placeId: "fake-goa", label: "Goa" },
+  startDate: "2027-01-16",
+  days: ["d1", "d2", "d3", "d4", "d5"].map((id) => ({ id, stops: [] })),
+  commutes: {},
+  checklist: [],
+  notes: "Bring sunscreen",
+};
+
+/** Only for the first page load, so a later one keeps what the app saved. */
+export async function store(page: Page, text: string) {
+  await page.addInitScript(
+    ([key, value]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "yes");
+      localStorage.setItem(key, value);
+    },
+    [TRIP_KEY, text],
+  );
 }
