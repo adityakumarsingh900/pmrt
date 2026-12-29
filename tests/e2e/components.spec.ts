@@ -279,6 +279,73 @@ for (const { photo, lines } of [
   });
 }
 
+test("a photo card shows its photo, and is the same size without one", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const withPhoto = page.getByRole("group", { name: "Card with a photo" });
+  const withoutPhoto = page.getByRole("group", { name: "Card without a photo" });
+
+  const image = withPhoto.getByRole("img");
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await expect(withoutPhoto.getByRole("img")).toHaveCount(0);
+  // The photo and the white card, not only the elements around them, fill the same space.
+  const photoSize = await pageBox(image);
+  const whiteCard = withoutPhoto.locator(".bg-card");
+  const whiteSize = await pageBox(whiteCard);
+  expect(photoSize.width).toBe(172);
+  expect(photoSize.height).toBe(215);
+  expect(whiteSize.width).toBe(photoSize.width);
+  expect(whiteSize.height).toBe(photoSize.height);
+});
+
+test("a long name stays inside its photo card", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const demo = page.getByRole("group", { name: "Card with a long name" });
+  const card = await pageBox(demo.getByRole("img"));
+  const title = demo.getByText(/^Llanfair/);
+  const subtitle = demo.getByText(/^Isle of Anglesey/);
+
+  // Two lines of the name, and one of the subtitle.
+  await expect(title).toHaveCSS("height", "48px");
+  await expect(subtitle).toHaveCSS("height", "20px");
+  for (const text of [title, subtitle]) {
+    const box = await pageBox(text);
+    expect(box.x).toBeGreaterThanOrEqual(card.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+    expect(box.y).toBeGreaterThanOrEqual(card.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(card.y + card.height);
+  }
+  // The long word wraps instead of being cut off at the side.
+  expect(await title.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+});
+
+test("a button over a photo card shows its whole focus ring", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const demo = page.getByRole("group", { name: "Card with a button over it" });
+  const button = demo.getByRole("button", { name: "Choose Hampi" });
+
+  await button.focus();
+  await expect(button).toBeFocused();
+  await expect(button).toHaveCSS("outline-style", "solid");
+  await expect(button).toHaveCSS("box-shadow", "rgb(11, 33, 52) 0px 0px 0px 2px");
+
+  const overflows = await button.evaluate((element) => {
+    const found: string[] = [];
+    let parent = element.parentElement;
+    while (parent) {
+      found.push(getComputedStyle(parent).overflow);
+      if (parent.role === "group") break;
+      parent = parent.parentElement;
+    }
+    return found;
+  });
+  // The card's outer element and the demo around it.
+  expect(overflows).toEqual(["visible", "visible"]);
+});
+
 test("a panel can be a region, and a card an article", async ({ page }) => {
   await page.goto(PREVIEW_PATH);
   const panel = page.getByRole("region", { name: "Panel demo" });
