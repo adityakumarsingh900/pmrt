@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import type { Destination } from "@/content/destinations";
 import { addDays, isPastDate } from "@/core/dates";
-import { dayCountSchema, MAX_DAYS } from "@/core/trip";
+import { dayCountSchema, MAX_DAYS, type NewTrip } from "@/core/trip";
 import { formatTripRange } from "@/lib/format-date";
 import { localToday, useToday } from "@/lib/use-today";
 import type { PlaceSuggestion } from "@/providers/types";
@@ -16,6 +16,8 @@ import { DateField } from "./date-field";
 import { DayCountField } from "./day-count-field";
 import { DestinationCards } from "./destination-cards";
 import { DestinationField } from "./destination-field";
+import { ReplaceTripDialog } from "./replace-trip-dialog";
+import { SavedTripPanel } from "./saved-trip-panel";
 
 type Fields = {
   destination: PlaceSuggestion | null;
@@ -51,6 +53,8 @@ function findWrongFields({ destination, startDate, dayText }: Fields, today: str
 
 export function TripStarter() {
   useLoadTrip();
+  const trip = useTripStore((state) => state.trip);
+  const loadStatus = useTripStore((state) => state.loadStatus);
   const createTrip = useTripStore((state) => state.createTrip);
   const router = useRouter();
   const today = useToday();
@@ -58,11 +62,14 @@ export function TripStarter() {
 
   const [fields, setFields] = useState(EMPTY_FORM);
   const [shownErrors, setShownErrors] = useState<FieldName[]>([]);
+  /** A valid new trip, waiting for the user to agree to replace the saved one. */
+  const [heldTrip, setHeldTrip] = useState<NewTrip | null>(null);
 
   const formRef = useRef<HTMLFormElement>(null);
   const destinationRef = useRef<HTMLInputElement>(null);
   const startDateRef = useRef<HTMLInputElement>(null);
   const dayCountRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   const id = useId();
   const errorId = (name: FieldName) =>
@@ -72,6 +79,12 @@ export function TripStarter() {
   const tomorrow = today && addDays(today, 1);
   const startDate = fields.startDate === undefined ? tomorrow : fields.startDate;
   const dayCount = parseDayCount(dayText);
+
+  // While creating, the store already holds the new trip, which must not show up here.
+  const savedTrip = creating ? null : trip;
+  const savedTitle = savedTrip
+    ? savedTrip.title.trim() || `Trip to ${savedTrip.destination.label}`
+    : "";
 
   function edit(change: Partial<Fields>) {
     if (creating) return;
@@ -103,12 +116,24 @@ export function TripStarter() {
     }
     if (!destination || dayCount === undefined) return;
 
+    const newTrip: NewTrip = {
+      destination: { placeId: destination.placeId, label: destination.label },
+      ...(startDate !== null && { startDate }),
+      dayCount,
+    };
+    if (trip) {
+      // The pop-up returns focus to where it was, which is a field after pressing Enter there.
+      submitRef.current?.focus();
+      setHeldTrip(newTrip);
+    } else {
+      create(newTrip);
+    }
+  }
+
+  function create(newTrip: NewTrip) {
+    if (creating) return;
     startCreating(() => {
-      createTrip({
-        destination: { placeId: destination.placeId, label: destination.label },
-        ...(startDate !== null && { startDate }),
-        dayCount,
-      });
+      createTrip(newTrip);
       // Next.js keeps this page alive, so Back would show the old values. In the transition,
       // the reset shows only once the planner has opened.
       setFields(EMPTY_FORM);
@@ -117,9 +142,27 @@ export function TripStarter() {
     });
   }
 
+  function replaceTrip() {
+    if (!heldTrip) return;
+    setHeldTrip(null);
+    create(heldTrip);
+  }
+
   return (
     <>
-      <Panel className="mt-7 p-2.5 md:mt-9">
+      {/* Always in the page, because screen readers can miss a status that arrives with its text. */}
+      <div role="status" className="mt-7 md:mt-9">
+        {loadStatus === "invalid" && (
+          <Panel className="mb-3.5 px-4 py-3 md:w-fit">
+            <p className="text-16 font-semibold">We couldn&apos;t open your saved trip</p>
+            <p className="text-14">
+              The saved data on this device can&apos;t be read. You can start a new trip below.
+            </p>
+          </Panel>
+        )}
+      </div>
+      {savedTrip && <SavedTripPanel trip={savedTrip} title={savedTitle} />}
+      <Panel className="p-2.5">
         {/* `noValidate`, because the browser's own messages would replace the ones below. */}
         <form
           ref={formRef}
@@ -155,7 +198,9 @@ export function TripStarter() {
               />
             </div>
             <Button
+              ref={submitRef}
               type="submit"
+              variant={savedTrip ? "secondary" : "primary"}
               loading={creating}
               className="mt-2 w-full lg:mt-0 lg:w-auto lg:shrink-0"
             >
@@ -183,6 +228,12 @@ export function TripStarter() {
         </form>
       </Panel>
       <DestinationCards chosenPlaceId={destination?.placeId} onChoose={chooseCard} />
+      <ReplaceTripDialog
+        open={heldTrip !== null}
+        savedTitle={savedTitle}
+        onKeep={() => setHeldTrip(null)}
+        onReplace={replaceTrip}
+      />
     </>
   );
 }

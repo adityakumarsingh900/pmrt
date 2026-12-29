@@ -288,3 +288,166 @@ test("the planner without a trip links to Home", async ({ page }) => {
   await page.getByRole("link", { name: "Start a trip on the home page" }).click();
   await expect(page).toHaveURL("/");
 });
+
+const SAVED_TRIP: TripDoc = {
+  version: 1,
+  title: "Goa and Hampi",
+  destination: { placeId: "fake-goa", label: "Goa" },
+  startDate: "2027-01-16",
+  days: ["d1", "d2", "d3", "d4", "d5"].map((id) => ({ id, stops: [] })),
+  commutes: {},
+  checklist: [],
+  notes: "Bring sunscreen",
+};
+
+/** Only for the first page load, so a later one keeps what the app saved. */
+async function store(page: Page, text: string) {
+  await page.addInitScript(
+    ([key, value]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "yes");
+      localStorage.setItem(key, value);
+    },
+    [TRIP_KEY, text],
+  );
+}
+
+const storedText = (page: Page) => page.evaluate((key) => localStorage.getItem(key), TRIP_KEY);
+
+const replaceDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Replace your saved trip?" });
+
+for (const { name, trip, title, summary, firstDay } of [
+  {
+    name: "with a date",
+    trip: SAVED_TRIP,
+    title: "Goa and Hampi",
+    summary: "16 to 20 January, 5 days",
+    firstDay: "Saturday 16 January",
+  },
+  {
+    name: "without a date or a title",
+    trip: { ...SAVED_TRIP, startDate: undefined, title: "" },
+    title: "Trip to Goa",
+    summary: "5 days",
+    firstDay: "Day 1",
+  },
+  {
+    name: "that started in the past",
+    trip: { ...SAVED_TRIP, startDate: "2026-11-29" },
+    title: "Goa and Hampi",
+    summary: "29 November to 3 December, 5 days",
+    firstDay: "Sunday 29 November",
+  },
+]) {
+  test(`a saved trip ${name} can be continued`, async ({ page }) => {
+    await store(page, JSON.stringify(trip));
+    await openHome(page);
+    const saved = page.getByRole("region", { name: "Saved trip" });
+    await expect(saved.getByText(title, { exact: true })).toBeVisible();
+    await expect(saved.getByText(summary, { exact: true })).toBeVisible();
+    await expect(saved.locator('img[src*="goa"]')).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await horizontalOverflow(page)).toBe(0);
+
+    await saved.getByRole("link", { name: "Continue planning" }).click();
+    await expect(page).toHaveURL("/planner");
+    await expect(page.getByRole("listitem").first()).toHaveText(firstDay);
+  });
+}
+
+test("keeping the saved trip changes nothing", async ({ page }) => {
+  const text = JSON.stringify(SAVED_TRIP);
+  await store(page, text);
+  const { form, date, days, submit, card } = await openHome(page);
+  await card("Jaipur").click();
+  await days.fill("4");
+  const dialog = replaceDialog(page);
+
+  for (const close of [
+    () => dialog.getByRole("button", { name: "Keep saved trip" }).click(),
+    () => dialog.getByRole("button", { name: "Close" }).click(),
+    () => page.keyboard.press("Escape"),
+  ]) {
+    // Enter in a field, so focus has to move to the button.
+    await days.press("Enter");
+    await expect(dialog).toContainText(
+      `Starting a new trip replaces "Goa and Hampi" on this device. You can't undo this.`,
+    );
+    await close();
+    await expect(dialog).toBeHidden();
+    await expect(submit).toBeFocused();
+    expect(await storedText(page)).toBe(text);
+    await expect(page).toHaveURL("/");
+    await expect(form.getByText("Jaipur, Rajasthan, India")).toBeVisible();
+    await expect(date).toHaveValue("2026-12-30");
+    await expect(days).toHaveValue("4");
+  }
+});
+
+test("replacing the saved trip opens the planner with the new one", async ({ page }) => {
+  await store(page, JSON.stringify(SAVED_TRIP));
+  const { submit, card } = await openHome(page);
+  await card("Jaipur").click();
+  await submit.click();
+  await replaceDialog(page).getByRole("button", { name: "Replace trip" }).dblclick();
+
+  await expect(page).toHaveURL("/planner");
+  await expect(page.getByRole("heading", { level: 1, name: "Trip to Jaipur" })).toBeVisible();
+  await expect(page.getByRole("listitem")).toHaveCount(3);
+  expect((await savedTrip(page)).title).toBe("Trip to Jaipur");
+
+  await page.goBack();
+  await expect(page.getByRole("region", { name: "Saved trip" })).toContainText("Trip to Jaipur");
+  await expect(replaceDialog(page)).toBeHidden();
+});
+
+test("a wrong form shows errors before asking to replace the saved trip", async ({ page }) => {
+  await store(page, JSON.stringify(SAVED_TRIP));
+  const { form, search, submit } = await openHome(page);
+  await expect(page.getByRole("link", { name: "Continue planning" })).toBeVisible();
+  await submit.click();
+  await expect(form.getByText("Choose a place from the list.")).toBeVisible();
+  await expect(search).toBeFocused();
+  await expect(replaceDialog(page)).toBeHidden();
+});
+
+test("an unreadable trip shows a message, and a new one needs no confirmation", async ({ page }) => {
+  await store(page, '{"version":1,"title":');
+  const { submit, card } = await openHome(page);
+  const message = page.getByRole("status").filter({ hasText: "We couldn't open your saved trip" });
+  await expect(message).toContainText(
+    "The saved data on this device can't be read. You can start a new trip below.",
+  );
+  await expect(page.getByRole("link", { name: "Continue planning" })).toHaveCount(0);
+
+  await card("Goa").click();
+  await submit.click();
+  await expect(page).toHaveURL("/planner");
+  await expect(page.getByRole("heading", { level: 1, name: "Trip to Goa" })).toBeVisible();
+});
+
+for (const saved of [false, true]) {
+  test(`the new trip does not flash on Home ${saved ? "when replacing" : "when creating"}`, async ({
+    page,
+  }) => {
+    if (saved) await store(page, JSON.stringify(SAVED_TRIP));
+    const { submit, card } = await openHome(page);
+    await card("Jaipur").click();
+    // Records every time the new trip's title is on a visible Home page.
+    await page.evaluate(() => {
+      const log = window as unknown as { flashes: number };
+      log.flashes = 0;
+      new MutationObserver(() => {
+        const panel = document.querySelector<HTMLElement>('section[aria-label="Saved trip"]');
+        if (panel?.checkVisibility() && panel.textContent?.includes("Trip to Jaipur")) {
+          log.flashes += 1;
+        }
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+    await submit.click();
+    if (saved) await replaceDialog(page).getByRole("button", { name: "Replace trip" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Trip to Jaipur" })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { flashes: number }).flashes)).toBe(0);
+  });
+}
