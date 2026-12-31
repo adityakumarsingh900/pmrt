@@ -259,13 +259,22 @@ test("the first places of the days line up", async ({ page }) => {
   expect(third.x).toBe(first.x);
 });
 
-test("a focused row scrolls with the right arrow key", async ({ page }) => {
+test("moving with Tab to a card outside the view scrolls it into view", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 720 });
   await openPlanner(page, PLANNED_TRIP);
   const firstRow = row(page, PLANNED_DAYS[0].date);
-  await firstRow.focus();
-  await expect(firstRow).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => firstRow.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  const card = (name: string) => firstRow.getByRole("button", { name: `Edit ${name}`, exact: true });
+  await expect(card("Sea View Hotel")).not.toBeInViewport();
+
+  await card("Goa Airport").focus();
+  for (const name of ["Baga Beach", "Fort Aguada", "Sea View Hotel"]) {
+    // The first Tab goes to the button that adds a place between the cards.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(card(name)).toBeFocused();
+    await expect(card(name)).toBeInViewport({ ratio: 1 });
+  }
+  expect(await firstRow.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
 });
 
 const DAY_2 = PLANNED_DAYS[1].date;
@@ -275,9 +284,9 @@ const backButton = (page: Page, day: string) =>
 const stayHereButton = (page: Page, day: string) =>
   dayPanel(page, day).getByRole("button", { name: "I'm staying here", exact: true });
 
-/** The buttons of the Stay Indicator, without the ones that add a place. */
+/** The buttons of the Stay Indicator, without the ones that add or edit a place. */
 const stayButtons = (within: Locator) =>
-  within.getByRole("button", { name: /^(?!Add a place)/ });
+  within.getByRole("button", { name: /^(?!Add a place|Edit )/ });
 
 /** The planned trip with other places on its first day. */
 const withFirstDay = (stops: Stop[]): TripDoc => ({

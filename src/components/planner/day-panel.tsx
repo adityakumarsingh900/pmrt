@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type FocusEvent, type ReactNode } from "react";
 import { PlusIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
 import type { DayStay } from "@/core/stays";
@@ -19,9 +19,10 @@ type DayPanelProps = {
   startsTrip: boolean;
   /** Gets the position for the new place: 0 is before the first card. */
   onAdd: (index: number) => void;
+  onEdit: (stopId: string) => void;
 };
 
-export function DayPanel({ day, name, date, stay, startsTrip, onAdd }: DayPanelProps) {
+export function DayPanel({ day, name, date, stay, startsTrip, onAdd, onEdit }: DayPanelProps) {
   const headingId = useId();
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -29,6 +30,14 @@ export function DayPanel({ day, name, date, stay, startsTrip, onAdd }: DayPanelP
     const row = rowRef.current;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     row?.scrollTo({ left: row.scrollWidth, behavior: reducedMotion ? "instant" : "smooth" });
+  }
+
+  /** Browsers leave a control that is partly in view where it is. */
+  function showFocused({ target }: FocusEvent<HTMLElement>) {
+    // Only for the keyboard: moving a card while the mouse is down on it could lose the click.
+    if (target.matches(":focus-visible")) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   }
 
   return (
@@ -49,10 +58,10 @@ export function DayPanel({ day, name, date, stay, startsTrip, onAdd }: DayPanelP
           ref={rowRef}
           role="group"
           aria-label={`Places on ${name}`}
-          // The cards have no controls, so the row takes focus to scroll by keyboard.
-          tabIndex={0}
+          onFocus={showFocused}
           // The corners match the panel's, or cards would stick out of them while scrolling.
-          className="flex min-w-0 flex-1 items-center overflow-x-auto rounded-b-panel py-3.5 pr-3.5 md:rounded-tr-panel md:rounded-bl-none"
+          // The scroll padding leaves room for the focus ring of a card at the edge.
+          className="flex min-w-0 flex-1 scroll-px-2 items-center overflow-x-auto rounded-b-panel py-3.5 pr-3.5 md:rounded-tr-panel md:rounded-bl-none"
         >
           <ol className="flex shrink-0">
             {day.stops.map((stop, index) => (
@@ -63,7 +72,7 @@ export function DayPanel({ day, name, date, stay, startsTrip, onAdd }: DayPanelP
                     onClick={() => onAdd(index)}
                   />
                 </TravelGap>
-                <PlaceCard stop={stop} />
+                <PlaceCard stop={stop} onEdit={() => onEdit(stop.id)} />
               </li>
             ))}
           </ol>

@@ -16,6 +16,7 @@ test.afterEach(() => {
 const DAY_1 = "Saturday 16 January";
 const DAY_2 = "Sunday 17 January";
 const DAY_4 = "Tuesday 19 January"; // no places
+const DAY_5 = "Wednesday 20 January";
 
 const AT_THE_END = "Add a place at the end";
 
@@ -56,8 +57,8 @@ type AddPopUp = Awaited<ReturnType<typeof openAdd>>;
 
 async function expectFocusedCard(page: Page, card: Locator, text: string) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(":focus")).toHaveText(text);
-  await expect(card.locator(":focus")).toHaveCount(1);
+  await expect(card).toHaveText(text);
+  await expect(card.getByRole("button", { name: /^Edit / })).toBeFocused();
   await expect(card.locator(":focus")).toBeInViewport({ ratio: 1 });
 }
 
@@ -300,3 +301,141 @@ test("an open pop-up is gone after leaving the page and coming back", async ({ p
   await expect(dayPanel(page, DAY_2)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+async function openEdit(page: Page, day: string, label: string) {
+  const card = dayPanel(page, day).getByRole("button", { name: `Edit ${label}`, exact: true });
+  await card.click();
+  const dialog = page.getByRole("dialog", { name: "Edit place", exact: true });
+  const name = dialog.getByRole("textbox", { name: "Name" });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue(label);
+  return {
+    card,
+    dialog,
+    name,
+    note: dialog.getByRole("textbox", { name: "Note" }),
+    save: dialog.getByRole("button", { name: "Save", exact: true }),
+  };
+}
+
+type EditPopUp = Awaited<ReturnType<typeof openEdit>>;
+
+test("a new name and note show on the card and survive a refresh", async ({ page }) => {
+  await openPlanner(page);
+  const popUp = await openEdit(page, DAY_2, "Spice Farm");
+  await expect(popUp.note).toHaveValue("");
+  await popUp.name.fill(" Spice garden ");
+  await popUp.note.fill("Book the lunch");
+  await popUp.save.click();
+
+  const cards = dayPanel(page, DAY_2).getByRole("listitem");
+  const expected = ["Old Goa Church", "Spice gardenBook the lunch"];
+  await expect(cards).toHaveText(expected);
+  await expectFocusedCard(page, cards.last(), expected[1]);
+
+  await page.reload();
+  await expect(cards).toHaveText(expected);
+  const again = await openEdit(page, DAY_2, "Spice garden");
+  await expect(again.note).toHaveValue("Book the lunch");
+});
+
+test("a card can be edited with only the keyboard", async ({ page }) => {
+  await openPlanner(page);
+  const cards = dayPanel(page, DAY_2).getByRole("listitem");
+  await cards.first().getByRole("button", { name: "Edit Old Goa Church" }).press("Enter");
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "Name" })).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" at noon");
+  await page.keyboard.press("Enter");
+  await expectFocusedCard(page, cards.first(), "Old Goa Church at noon");
+});
+
+test("a renamed hotel is still the same place and that night's stay", async ({ page }) => {
+  await openPlanner(page);
+  const { name, save } = await openEdit(page, DAY_1, "Sea View Hotel");
+  await name.fill("Our hotel");
+  await save.click();
+  await expect(dayPanel(page, DAY_1)).toContainText("Staying at Our hotel");
+  // The next day's hint offers it by its new name.
+  await expect(dayPanel(page, DAY_2).getByRole("button", { name: "Back to Our hotel" })).toBeVisible();
+  expect((await savedTrip(page)).days[0].stops[3]).toEqual({
+    id: "fake-sea-view-hotel",
+    placeId: "fake-sea-view-hotel",
+    label: "Our hotel",
+    isLodging: true,
+  });
+});
+
+test("a custom commute and a confirmed stay survive a rename", async ({ page }) => {
+  const [day1, day2, ...others] = PLANNED_TRIP.days;
+  const [church, farm] = day2.stops;
+  const commutes: TripDoc["commutes"] = {
+    [`${church.id}:${farm.id}`]: { mode: "DRIVE", customLabel: "Ferry", customMinutes: 40 },
+  };
+  const trip: TripDoc = {
+    ...PLANNED_TRIP,
+    days: [day1, { ...day2, stops: [church, { ...farm, stayConfirmed: true }] }, ...others],
+    commutes,
+  };
+  await openPlanner(page, trip);
+  await expect(dayPanel(page, DAY_2)).toContainText("Staying at Spice Farm");
+  const { name, save } = await openEdit(page, DAY_2, "Spice Farm");
+  await name.fill("Farm stay");
+  await save.click();
+  await expect(dayPanel(page, DAY_2)).toContainText("Staying at Farm stay");
+  const saved = await savedTrip(page);
+  expect(saved.commutes).toEqual(commutes);
+  expect(saved.days[1].stops[1]).toEqual({ ...farm, label: "Farm stay", stayConfirmed: true });
+});
+
+test("clearing the note removes it", async ({ page }) => {
+  await openPlanner(page);
+  const { note, save } = await openEdit(page, DAY_5, "Garden table");
+  await expect(note).toHaveValue("Dinner at Maria's");
+  await note.fill("  ");
+  await save.click();
+  await expect(dayPanel(page, DAY_5).getByRole("listitem").last()).toHaveText("Garden table");
+  expect((await savedTrip(page)).days[4].stops[1]).toEqual({
+    id: "garden-table",
+    label: "Garden table",
+  });
+});
+
+test("a blank name is refused", async ({ page }) => {
+  await openPlanner(page);
+  const { dialog, name, save } = await openEdit(page, DAY_2, "Spice Farm");
+  await name.fill("  ");
+  await save.click();
+  await expect(dialog.getByText("Enter a name")).toBeVisible();
+  await expect(name).toBeFocused();
+  expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+});
+
+test("a card whose details fail can still be edited", async ({ page }) => {
+  const stop = { id: "bridge", placeId: "fake-broken-bridge", label: "Broken Bridge" };
+  await openPlanner(page, { ...SAVED_TRIP, days: [{ id: "d1", stops: [stop] }] });
+  const { name, save } = await openEdit(page, DAY_1, "Broken Bridge");
+  await name.fill("Old bridge");
+  await save.click();
+  await expect(dayPanel(page, DAY_1).getByRole("listitem")).toHaveText("Old bridge");
+  expect((await savedTrip(page)).days[0].stops).toEqual([{ ...stop, label: "Old bridge" }]);
+});
+
+for (const { how, close } of [
+  { how: "Escape", close: ({ dialog }: EditPopUp) => dialog.press("Escape") },
+  {
+    how: "Cancel",
+    close: ({ dialog }: EditPopUp) => dialog.getByRole("button", { name: "Cancel" }).click(),
+  },
+]) {
+  test(`leaving an edit with ${how} changes nothing`, async ({ page }) => {
+    await openPlanner(page);
+    const popUp = await openEdit(page, DAY_2, "Spice Farm");
+    await popUp.name.fill("Changed");
+    await popUp.note.fill("Changed");
+    await close(popUp);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(popUp.card).toBeFocused();
+    expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+  });
+}

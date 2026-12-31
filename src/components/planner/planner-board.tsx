@@ -8,9 +8,12 @@ import { formatDay } from "@/lib/format-date";
 import { useTripStore } from "@/store/use-trip-store";
 import { AddPlaceDialog } from "./add-place-dialog";
 import { DayPanel } from "./day-panel";
+import { EditPlaceDialog } from "./edit-place-dialog";
 import { stopElementId } from "./place-card";
 
-type PopUp = { kind: "add"; position: StopPosition; dayName: string };
+type PopUp =
+  | { kind: "add"; position: StopPosition; dayName: string }
+  | { kind: "edit"; stopId: string };
 
 function focusCard(stopId: string) {
   const card = document.getElementById(stopElementId(stopId));
@@ -30,6 +33,10 @@ export function PlannerBoard() {
   const dates = tripDates(trip);
   const stays = tripStays(trip);
   const firstDayWithPlaces = trip.days.findIndex((day) => day.stops.length > 0);
+  const editedStop =
+    popUp?.kind === "edit"
+      ? trip.days.flatMap((day) => day.stops).find((stop) => stop.id === popUp.stopId)
+      : undefined;
   return (
     <div className="flex flex-col gap-2.5">
       {trip.days.map((day, index) => {
@@ -50,6 +57,7 @@ export function PlannerBoard() {
                 dayName: name,
               })
             }
+            onEdit={(stopId) => setPopUp({ kind: "edit", stopId })}
           />
         );
       })}
@@ -62,6 +70,7 @@ export function PlannerBoard() {
           onAdded={focusCard}
         />
       )}
+      {editedStop && <EditPlaceDialog stop={editedStop} onClose={() => setPopUp(null)} />}
     </div>
   );
 }
