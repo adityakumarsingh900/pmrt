@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDay, formatTripRange, formatTripSummary } from "./format-date";
+import { dayParts, formatDay, formatTripRange, formatTripSummary } from "./format-date";
+
+describe("dayParts", () => {
+  it("splits a date into its weekday, day and month", () => {
+    expect(dayParts("2027-01-06")).toEqual({ weekday: "Wednesday", day: "6", month: "January" });
+  });
+});
 
 describe("formatDay", () => {
   it("shows the weekday, day and month without a comma", () => {

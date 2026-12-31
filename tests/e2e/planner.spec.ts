@@ -1,5 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { collectErrors, openHome, SAVED_TRIP, savedTrip, store } from "./helpers";
+import {
+  collectErrors,
+  expectDays,
+  horizontalOverflow,
+  openHome,
+  PLANNED_TRIP,
+  SAVED_TRIP,
+  savedTrip,
+  store,
+} from "./helpers";
 
 let errors: string[];
 
@@ -113,7 +122,7 @@ test("the switch opens both views, which share the trip name", async ({ page }) 
   await nameField(page).fill("Temple week");
   await planner.click();
   await expect(page).toHaveURL("/planner");
-  await expect(page.getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
   await expect(planner).toHaveAttribute("aria-current", "page");
   await expect(nameField(page)).toHaveValue("Temple week");
 });
@@ -149,6 +158,105 @@ test("the planner with an unreadable trip goes to Home, which explains it", asyn
   ).toBeVisible();
 });
 
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("Not visible");
+  return box;
+}
+
+const dayPanel = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const row = (page: Page, day: string) =>
+  page.getByRole("group", { name: `Places on ${day}`, exact: true });
+
+const PLANNED_DAYS = [
+  {
+    date: "Saturday 16 January",
+    cards: ["Goa Airport", "Baga Beach", "Fort Aguada", "Sea View Hotel"],
+  },
+  { date: "Sunday 17 January", cards: ["Old Goa Church", "Spice Farm"] },
+  { date: "Monday 18 January", cards: ["Palolem Beach", "Palm Hostel"] },
+  { date: "Tuesday 19 January", cards: [] },
+  { date: "Wednesday 20 January", cards: ["Stone Temple", "Garden tableDinner at Maria's"] },
+];
+
+test("each day shows its date and its places in order", async ({ page }) => {
+  await openPlanner(page, PLANNED_TRIP);
+  await expectDays(
+    page,
+    PLANNED_DAYS.map((day) => day.date),
+  );
+  for (const { date, cards } of PLANNED_DAYS) {
+    const panel = dayPanel(page, date);
+    await expect(panel.getByRole("listitem")).toHaveText(cards);
+    await expect(panel.getByText("No places yet")).toHaveCount(cards.length === 0 ? 1 : 0);
+    await expect(row(page, date)).toHaveCount(cards.length === 0 ? 0 : 1);
+  }
+  const heading = page.getByRole("heading", { name: "Saturday 16 January" });
+  for (const text of ["16", "Saturday", "January"]) {
+    await expect(heading.getByText(text, { exact: true })).toBeVisible();
+  }
+});
+
+test("a trip without a start date shows day numbers and no dates", async ({ page }) => {
+  await openPlanner(page, { ...PLANNED_TRIP, startDate: undefined });
+  const names = PLANNED_DAYS.map((_, index) => `Day ${index + 1}`);
+  await expectDays(page, names);
+  await expect(row(page, "Day 1")).toBeVisible();
+  for (const name of names) {
+    const panel = dayPanel(page, name);
+    await expect(panel.getByRole("heading")).toHaveText(name);
+    await expect(panel).not.toContainText(
+      /(mon|tues|wednes|thurs|fri|satur|sun)day|january|february/i,
+    );
+  }
+});
+
+test("only the travel gap before the trip's first place has no line", async ({ page }) => {
+  // The first day is empty, so the trip starts on day 2.
+  const [first, ...others] = PLANNED_TRIP.days;
+  await openPlanner(page, { ...PLANNED_TRIP, days: [{ id: "d0", stops: [] }, first, ...others] });
+  const lines = (day: string) => row(page, day).locator(".bg-line");
+  await expect(lines("Sunday 17 January")).toHaveCount(3);
+  await expect(lines("Monday 18 January")).toHaveCount(2);
+  // After an empty day.
+  await expect(lines("Thursday 21 January")).toHaveCount(2);
+});
+
+test("a long row scrolls sideways, and the date and the page stay in place", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openPlanner(page, PLANNED_TRIP);
+  const [{ date }] = PLANNED_DAYS;
+  const heading = dayPanel(page, date).getByRole("heading");
+  const lastCard = row(page, date).getByText("Sea View Hotel");
+  const before = await boxOf(heading);
+  await expect(lastCard).not.toBeInViewport({ ratio: 1 });
+
+  await row(page, date).evaluate((element) => {
+    element.scrollLeft = element.scrollWidth;
+  });
+  await expect(lastCard).toBeInViewport({ ratio: 1 });
+  expect(await boxOf(heading)).toEqual(before);
+  expect(await horizontalOverflow(page)).toBe(0);
+});
+
+test("the first places of the days line up", async ({ page }) => {
+  await openPlanner(page, PLANNED_TRIP);
+  const [first, second, third] = await Promise.all(
+    PLANNED_DAYS.slice(0, 3).map(({ date }) => boxOf(row(page, date).locator(".bg-card").first())),
+  );
+  expect(second.x).toBe(first.x);
+  expect(third.x).toBe(first.x);
+});
+
+test("a focused row scrolls with the right arrow key", async ({ page }) => {
+  await openPlanner(page, PLANNED_TRIP);
+  const firstRow = row(page, PLANNED_DAYS[0].date);
+  await firstRow.focus();
+  await expect(firstRow).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => firstRow.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+});
+
 const LONG_CARD = "Place with long text";
 const PLACE_CARDS = [
   { example: "Place with a photo", name: "Goa with friends", hasPhoto: true },
@@ -164,12 +272,6 @@ async function openPlaceCard(page: Page, example: string) {
   await demo.scrollIntoViewIfNeeded();
   // The photo has an empty `alt`, so it has no `img` role.
   return { demo, card: demo.locator(".bg-card"), image: demo.locator("img") };
-}
-
-async function boxOf(locator: Locator) {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error("Not visible");
-  return box;
 }
 
 for (const { example, name, hasPhoto } of PLACE_CARDS) {

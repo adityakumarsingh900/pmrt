@@ -1,7 +1,7 @@
 import { ExampleDay } from "@/components/home/example-day";
 import { HomeBanner } from "@/components/home/home-banner";
-import { PhotoCredits } from "@/components/home/photo-credits";
 import { TripStarter } from "@/components/home/trip-starter";
+import { PhotoCredits } from "@/components/photo-credits";
 
 export default function HomePage() {
   return (

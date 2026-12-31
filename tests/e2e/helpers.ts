@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import type { TripDoc } from "../../src/core/trip";
+import type { Stop, TripDoc } from "../../src/core/trip";
+import { FAKE_PLACES } from "../../src/providers/fake-places";
 import { TRIP_KEY } from "../../src/store/trip-storage";
 
 /** Call before opening a page. The list grows as errors happen. */
@@ -80,6 +81,45 @@ export const SAVED_TRIP: TripDoc = {
   checklist: [],
   notes: "Bring sunscreen",
 };
+
+/** A stop for one of the fake places. The place's id is also the stop's id. */
+function placeStop(placeId: string): Stop {
+  const place = FAKE_PLACES.find((candidate) => candidate.placeId === placeId);
+  if (!place) throw new Error(`Unknown place: ${placeId}`);
+  const { label, isLodging } = place;
+  return { id: placeId, placeId, label, ...(isLodging && { isLodging }) };
+}
+
+export const PLANNED_TRIP: TripDoc = {
+  ...SAVED_TRIP,
+  days: [
+    {
+      id: "d1",
+      stops: ["fake-goa-airport", "fake-baga-beach", "fake-fort-aguada", "fake-sea-view-hotel"].map(
+        placeStop,
+      ),
+    },
+    { id: "d2", stops: ["fake-old-goa-church", "fake-spice-farm"].map(placeStop) },
+    { id: "d3", stops: ["fake-palolem-beach", "fake-palm-hostel"].map(placeStop) },
+    { id: "d4", stops: [] },
+    {
+      id: "d5",
+      stops: [
+        placeStop("fake-stone-temple"),
+        { id: "garden-table", label: "Garden table", note: "Dinner at Maria's" },
+      ],
+    },
+  ],
+};
+
+/** The days on the planner, in order. */
+export async function expectDays(page: Page, names: string[]) {
+  const headings = page.getByRole("heading", { level: 2 });
+  await expect(headings).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    await expect(headings.nth(index)).toHaveAccessibleName(name);
+  }
+}
 
 /** Only for the first page load, so a later one keeps what the app saved. */
 export async function store(page: Page, text: string) {

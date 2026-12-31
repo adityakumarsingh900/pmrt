@@ -8,9 +8,10 @@ const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-function dayParts(isoDate: string) {
+/** Takes YYYY-MM-DD and returns text such as "Wednesday", "30" and "December". */
+export function dayParts(isoDate: string): { weekday: string; day: string; month: string } {
   const parts = DAY_FORMAT.formatToParts(new Date(`${isoDate}T00:00:00Z`));
-  const find = (type: string) => parts.find((part) => part.type === type)?.value;
+  const find = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
   return { weekday: find("weekday"), day: find("day"), month: find("month") };
 }
 

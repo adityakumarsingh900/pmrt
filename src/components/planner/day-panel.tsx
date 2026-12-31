@@ -1,0 +1,85 @@
+import { useId } from "react";
+import { Panel } from "@/components/ui/panel";
+import type { Day } from "@/core/trip";
+import { dayParts, formatDay } from "@/lib/format-date";
+import { PlaceCard } from "./place-card";
+
+type DayPanelProps = {
+  day: Day;
+  dayNumber: number;
+  /** YYYY-MM-DD, absent when the trip has no start date. */
+  date?: string;
+  /** Whether the trip's first place is on this day. Nothing leads to that place. */
+  startsTrip: boolean;
+};
+
+export function DayPanel({ day, dayNumber, date, startsTrip }: DayPanelProps) {
+  const headingId = useId();
+  const name = date ? formatDay(date) : `Day ${dayNumber}`;
+
+  return (
+    <Panel as="section" aria-labelledby={headingId} className="flex flex-col md:flex-row">
+      {/* Beside the row and not in it, so it stays in place while the row scrolls. */}
+      <div className="flex shrink-0 flex-col justify-center gap-3 px-4.5 pt-3.5 pb-1.5 md:w-[212px] md:pr-4 md:pb-3.5">
+        {date ? (
+          <DateHeading id={headingId} date={date} />
+        ) : (
+          <h2 id={headingId} className="text-32 font-semibold">
+            {name}
+          </h2>
+        )}
+      </div>
+      {day.stops.length > 0 ? (
+        <div
+          role="group"
+          aria-label={`Places on ${name}`}
+          // The cards have no controls, so the row takes focus to scroll by keyboard.
+          tabIndex={0}
+          // The corners match the panel's, or cards would stick out of them while scrolling.
+          className="flex min-w-0 flex-1 items-center overflow-x-auto rounded-b-panel py-3.5 pr-3.5 md:rounded-tr-panel md:rounded-bl-none"
+        >
+          <ol className="flex shrink-0">
+            {day.stops.map((stop, index) => (
+              <li key={stop.id} className="flex shrink-0 items-center">
+                <TravelGap hasLine={index > 0 || !startsTrip} />
+                <PlaceCard stop={stop} />
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        // As tall as a row with cards.
+        <p className="flex min-h-[150px] min-w-0 flex-1 items-center px-4.5 text-14 text-ink-soft md:pl-0">
+          No places yet
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+function DateHeading({ id, date }: { id: string; date: string }) {
+  const { weekday, day, month } = dayParts(date);
+  return (
+    <h2
+      id={id}
+      // The visible order, "16 Saturday January", reads badly aloud.
+      aria-label={formatDay(date)}
+      className="flex items-center gap-2.5 text-14 font-semibold"
+    >
+      <span className="text-32">{day}</span>
+      <span>
+        <span className="block">{weekday}</span>
+        <span className="block font-normal text-ink-soft">{month}</span>
+      </span>
+    </h2>
+  );
+}
+
+/** Before every card, also without a line, so cards line up from day to day. */
+function TravelGap({ hasLine }: { hasLine: boolean }) {
+  return (
+    <div aria-hidden className="w-travel-gap shrink-0 px-1.5">
+      {hasLine && <div className="h-0.5 rounded-full bg-line" />}
+    </div>
+  );
+}

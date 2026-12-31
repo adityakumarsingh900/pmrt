@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { collectErrors, horizontalOverflow, openHome, SAVED_TRIP, savedTrip, store } from "./helpers";
+import {
+  collectErrors,
+  expectDays,
+  horizontalOverflow,
+  openHome,
+  SAVED_TRIP,
+  savedTrip,
+  store,
+} from "./helpers";
 
 let errors: string[];
 
@@ -17,23 +25,22 @@ test("a new trip survives a refresh and can be continued from Home", async ({ pa
   await submit.click();
 
   const title = page.getByRole("heading", { level: 1, name: "Trip to Goa" });
-  const days = page.getByRole("listitem");
   const dates = ["Wednesday 30 December", "Thursday 31 December", "Friday 1 January"];
   await expect(page).toHaveURL("/planner");
   await expect(title).toBeVisible();
-  await expect(days).toHaveText(dates);
+  await expectDays(page, dates);
   const created = await savedTrip(page);
 
   await page.reload();
   await expect(title).toBeVisible();
-  await expect(days).toHaveText(dates);
+  await expectDays(page, dates);
 
   await page.goto("/");
   await expect(page.getByRole("region", { name: "Saved trip" })).toContainText("Trip to Goa");
   await page.getByRole("link", { name: "Continue planning" }).click();
   await expect(page).toHaveURL("/planner");
   await expect(title).toBeVisible();
-  await expect(days).toHaveText(dates);
+  await expectDays(page, dates);
   expect(await savedTrip(page)).toEqual(created);
 });
 
@@ -43,12 +50,11 @@ test("a trip without a date shows Day 1 to Day 3, also after a refresh", async (
   await card("Goa").click();
   await submit.click();
 
-  const days = page.getByRole("listitem");
   await expect(page).toHaveURL("/planner");
-  await expect(days).toHaveText(["Day 1", "Day 2", "Day 3"]);
+  await expectDays(page, ["Day 1", "Day 2", "Day 3"]);
 
   await page.reload();
-  await expect(days).toHaveText(["Day 1", "Day 2", "Day 3"]);
+  await expectDays(page, ["Day 1", "Day 2", "Day 3"]);
   const trip = await savedTrip(page);
   expect(trip.days).toHaveLength(3);
   expect(trip).not.toHaveProperty("startDate");
