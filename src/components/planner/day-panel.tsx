@@ -8,6 +8,11 @@ import { AddPlaceButton } from "./add-place-button";
 import { PlaceCard } from "./place-card";
 import { StayIndicator } from "./stay-indicator";
 
+/** For moving focus to an empty day's "Add a place" button. */
+export function addPlaceElementId(dayId: string): string {
+  return `add-place-${dayId}`;
+}
+
 type DayPanelProps = {
   day: Day;
   /** Such as "Saturday 16 January", or "Day 1" when the trip has no start date. */
@@ -87,6 +92,7 @@ export function DayPanel({ day, name, date, stay, startsTrip, onAdd, onEdit }: D
         // As tall as a row with cards.
         <div className="flex min-h-[150px] min-w-0 flex-1 items-center">
           <button
+            id={addPlaceElementId(day.id)}
             type="button"
             onClick={() => onAdd(0)}
             // The margin lines it up with the other days' first cards.

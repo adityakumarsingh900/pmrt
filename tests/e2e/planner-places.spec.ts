@@ -315,6 +315,7 @@ async function openEdit(page: Page, day: string, label: string) {
     name,
     note: dialog.getByRole("textbox", { name: "Note" }),
     save: dialog.getByRole("button", { name: "Save", exact: true }),
+    remove: dialog.getByRole("button", { name: "Delete", exact: true }),
   };
 }
 
@@ -436,6 +437,125 @@ for (const { how, close } of [
     await close(popUp);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(popUp.card).toBeFocused();
+    expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+  });
+}
+
+async function openDelete(page: Page, day: string, label: string) {
+  const edit = await openEdit(page, day, label);
+  await edit.remove.click();
+  return { edit, ...(await confirmation(page, day, label)) };
+}
+
+async function confirmation(page: Page, day: string, label: string) {
+  const dialog = page.getByRole("dialog", { name: `Delete ${label}?`, exact: true });
+  await expect(dialog).toContainText(`This removes the card from ${day}.`);
+  const keep = dialog.getByRole("button", { name: "Keep place", exact: true });
+  await expect(keep).toBeFocused();
+  return { dialog, keep, confirm: dialog.getByRole("button", { name: "Delete", exact: true }) };
+}
+
+type DeletePopUp = Awaited<ReturnType<typeof openDelete>>;
+
+for (const { which, label, left, focused } of [
+  { which: "first", label: "Goa Airport", left: ["Baga Beach", "Fort Aguada", "Sea View Hotel"], focused: 0 },
+  { which: "middle", label: "Baga Beach", left: ["Goa Airport", "Fort Aguada", "Sea View Hotel"], focused: 1 },
+  { which: "last", label: "Sea View Hotel", left: ["Goa Airport", "Baga Beach", "Fort Aguada"], focused: 2 },
+]) {
+  test(`deleting a day's ${which} card is saved and focuses the card beside it`, async ({ page }) => {
+    await openPlanner(page);
+    const { confirm } = await openDelete(page, DAY_1, label);
+    expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+    await confirm.click();
+
+    const cards = dayPanel(page, DAY_1).getByRole("listitem");
+    await expect(cards).toHaveText(left);
+    await expectFocusedCard(page, cards.nth(focused), left[focused]);
+
+    await page.reload();
+    await expect(cards).toHaveText(left);
+    const [day1, ...others] = PLANNED_TRIP.days;
+    const stops = day1.stops.filter((stop) => stop.label !== label);
+    expect(await savedTrip(page)).toEqual({ ...PLANNED_TRIP, days: [{ ...day1, stops }, ...others] });
+  });
+}
+
+test("deleting a day's only card focuses its Add a place button", async ({ page }) => {
+  const trip: TripDoc = {
+    ...SAVED_TRIP,
+    startDate: undefined,
+    days: [{ id: "d1", stops: [{ id: "garden", label: "Garden table" }] }],
+  };
+  await openPlanner(page, trip);
+  const { confirm } = await openDelete(page, "Day 1", "Garden table");
+  await confirm.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const day = dayPanel(page, "Day 1");
+  await expect(day.getByRole("listitem")).toHaveCount(0);
+  await expect(day.getByRole("button", { name: "Add a place", exact: true })).toBeFocused();
+  expect((await savedTrip(page)).days[0].stops).toEqual([]);
+});
+
+test("a card can be deleted with only the keyboard", async ({ page }) => {
+  await openPlanner(page);
+  await dayPanel(page, DAY_2).getByRole("button", { name: "Edit Old Goa Church" }).press("Enter");
+  const edit = page.getByRole("dialog", { name: "Edit place" });
+  await expect(edit.getByRole("textbox", { name: "Name" })).toBeFocused();
+  await page.keyboard.press("Tab"); // the note
+  await page.keyboard.press("Tab");
+  await expect(edit.getByRole("button", { name: "Delete" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const { confirm } = await confirmation(page, DAY_2, "Old Goa Church");
+  await page.keyboard.press("Tab");
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  const cards = dayPanel(page, DAY_2).getByRole("listitem");
+  await expect(cards).toHaveText(["Spice Farm"]);
+  await expectFocusedCard(page, cards.first(), "Spice Farm");
+});
+
+test("deleting a day's hotel updates its stay, and a hotel added by the hint can be deleted", async ({
+  page,
+}) => {
+  await openPlanner(page);
+  const day2 = dayPanel(page, DAY_2);
+  await day2.getByRole("button", { name: "Back to Sea View Hotel" }).click();
+  await expect(day2).toContainText("Staying at Sea View Hotel");
+  await (await openDelete(page, DAY_2, "Sea View Hotel")).confirm.click();
+  await expect(day2).toContainText("Where are you staying?");
+  expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+
+  const day1 = dayPanel(page, DAY_1);
+  await expect(day1).toContainText("Staying at Sea View Hotel");
+  await (await openDelete(page, DAY_1, "Sea View Hotel")).confirm.click();
+  await expect(day1).toContainText("Where are you staying?");
+  await expect(day2.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+});
+
+for (const { how, keepPlace } of [
+  { how: "Keep place", keepPlace: ({ keep }: DeletePopUp) => keep.click() },
+  { how: "Escape", keepPlace: ({ dialog }: DeletePopUp) => dialog.press("Escape") },
+  {
+    how: "the close button",
+    keepPlace: ({ dialog }: DeletePopUp) => dialog.getByRole("button", { name: "Close" }).click(),
+  },
+]) {
+  test(`keeping a place with ${how} changes nothing and keeps typed text`, async ({ page }) => {
+    await openPlanner(page);
+    const edit = await openEdit(page, DAY_2, "Spice Farm");
+    await edit.name.fill("Changed");
+    await edit.note.fill("Typed note");
+    await edit.remove.click();
+    // The saved name, not the typed one.
+    const popUp = { edit, ...(await confirmation(page, DAY_2, "Spice Farm")) };
+    await keepPlace(popUp);
+
+    await expect(popUp.dialog).toBeHidden();
+    await expect(edit.dialog).toBeVisible();
+    await expect(edit.remove).toBeFocused();
+    await expect(edit.name).toHaveValue("Changed");
+    await expect(edit.note).toHaveValue("Typed note");
     expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
   });
 }
