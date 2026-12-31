@@ -473,11 +473,26 @@ test("a place on several days shows its photo on each", async ({ page }) => {
   }
 });
 
-test("no clock times on the planner or the dashboard", async ({ page }) => {
+test("no clock times on the planner, its pop-ups or the dashboard", async ({ page }) => {
   const clockTime = /\b\d{1,2}:\d{2}\b|\b\d{1,2}\s?(am|pm)\b/i;
   await openPlanner(page, PLANNED_TRIP);
   await expect(page.getByText("Garden table")).toBeVisible();
   expect(await page.locator("body").innerText()).not.toMatch(clockTime);
+
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Edit Garden table" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Note" })).toBeVisible();
+  expect(await dialog.innerText()).not.toMatch(clockTime);
+  await dialog.press("Escape");
+
+  await page.getByRole("button", { name: "Add a place before Garden table" }).click();
+  await dialog.getByRole("combobox").fill("Hampi");
+  const result = dialog.getByRole("option", { name: "Hampi" }).first();
+  await expect(result).toBeVisible();
+  expect(await dialog.innerText()).not.toMatch(clockTime);
+  await result.click();
+  await expect(dialog.getByRole("button", { name: "Add place" })).not.toHaveAttribute("aria-busy");
+  expect(await dialog.innerText()).not.toMatch(clockTime);
 
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 2 })).toBeVisible();

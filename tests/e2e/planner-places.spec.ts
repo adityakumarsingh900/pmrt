@@ -1,7 +1,15 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { TripDoc } from "../../src/core/trip";
-import { FAKE_DELAY_MS } from "../../src/providers/fake";
-import { collectErrors, PLANNED_TRIP, SAVED_TRIP, savedTrip, store } from "./helpers";
+import { FAKE_DELAY_MS, FAKE_SLOW_DELAY_MS } from "../../src/providers/fake";
+import {
+  collectErrors,
+  horizontalOverflow,
+  longTrip,
+  PLANNED_TRIP,
+  SAVED_TRIP,
+  savedTrip,
+  store,
+} from "./helpers";
 
 let errors: string[];
 
@@ -276,31 +284,73 @@ test("a place waits for its details, also with Enter, and an earlier pick does n
   expect((await savedTrip(page)).days[1].stops[2]).not.toHaveProperty("isLodging");
 });
 
-test("a place whose details fail can still be added", async ({ page }) => {
+test("an earlier pick's late details change nothing", async ({ page }) => {
   await openPlanner(page);
   const popUp = await openAdd(page, DAY_2, AT_THE_END);
-  await popUp.pick("Broken Bridge");
+  await popUp.pick("Slow Lighthouse");
+  await popUp.back.click();
+  await popUp.pick("Palm Hostel");
+  await expect(popUp.addPlace).not.toHaveAttribute("aria-busy");
   await popUp.addPlace.click();
-  await expect(dayPanel(page, DAY_2).getByRole("listitem").last()).toHaveText("Broken Bridge");
+  await expect(dayPanel(page, DAY_2)).toContainText("Staying at Palm Hostel");
+  const saved = await savedTrip(page);
+
+  await page.waitForTimeout(FAKE_SLOW_DELAY_MS);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(dayPanel(page, DAY_2)).toContainText("Staying at Palm Hostel");
+  expect(await savedTrip(page)).toEqual(saved);
 });
 
-test("an open pop-up is gone after leaving the page and coming back", async ({ page }) => {
-  await openPlanner(page);
-  const views = page.getByRole("navigation", { name: "View" });
-  await views.getByRole("link", { name: "Dashboard" }).click();
-  await expect(page).toHaveURL("/dashboard");
-  await views.getByRole("link", { name: "Planner" }).click();
-  await expect(page).toHaveURL("/planner");
-
-  await openAdd(page, DAY_2, AT_THE_END);
-  await page.goBack();
-  await expect(page).toHaveURL("/dashboard");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.goForward();
-  await expect(page).toHaveURL("/planner");
-  await expect(dayPanel(page, DAY_2)).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+test("places near the destination are listed first, before the others", async ({ page }) => {
+  await openPlanner(page, {
+    ...SAVED_TRIP,
+    destination: { placeId: "fake-bengaluru", label: "Bengaluru" },
+  });
+  const popUp = await openAdd(page, DAY_1, "Add a place");
+  await popUp.search.fill("hotel");
+  // The sample data has them the other way round.
+  await expect(popUp.dialog.getByRole("option")).toHaveText([/City Hotel/, /Sea View Hotel/]);
 });
+
+for (const { how, visits, leave, comeBack } of [
+  {
+    how: "Back",
+    visits: ["Dashboard", "Planner"],
+    leave: (page: Page) => page.goBack(),
+    comeBack: (page: Page) => page.goForward(),
+  },
+  {
+    how: "Forward",
+    visits: ["Dashboard"],
+    leave: (page: Page) => page.goForward(),
+    comeBack: (page: Page) => page.goBack(),
+  },
+]) {
+  test(`an open pop-up is gone after leaving with ${how} and coming back`, async ({ page }) => {
+    await openPlanner(page);
+    const views = page.getByRole("navigation", { name: "View" });
+    for (const view of visits) {
+      await views.getByRole("link", { name: view }).click();
+      await expect(page).toHaveURL(`/${view.toLowerCase()}`);
+    }
+    if (how === "Forward") {
+      await page.goBack();
+      await expect(page).toHaveURL("/planner");
+    }
+
+    const popUp = await openAdd(page, DAY_2, AT_THE_END);
+    await popUp.pick("Hampi");
+    await popUp.name.fill("Changed");
+    await leave(page);
+    await expect(page).toHaveURL("/dashboard");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await comeBack(page);
+    await expect(page).toHaveURL("/planner");
+    await expect(dayPanel(page, DAY_2)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+  });
+}
 
 async function openEdit(page: Page, day: string, label: string) {
   const card = dayPanel(page, day).getByRole("button", { name: `Edit ${label}`, exact: true });
@@ -559,3 +609,123 @@ for (const { how, keepPlace } of [
     expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
   });
 }
+
+test("a place whose details fail can be added, edited and deleted", async ({ page }) => {
+  await openPlanner(page);
+  const cards = dayPanel(page, DAY_2).getByRole("listitem");
+  const popUp = await openAdd(page, DAY_2, AT_THE_END);
+  await popUp.pick("Broken Bridge");
+  await popUp.addPlace.click();
+  await expect(cards.last()).toHaveText("Broken Bridge");
+
+  const edit = await openEdit(page, DAY_2, "Broken Bridge");
+  await edit.name.fill("Old bridge");
+  await edit.save.click();
+  await expect(cards.last()).toHaveText("Old bridge");
+  expect((await savedTrip(page)).days[1].stops[2]).toMatchObject({
+    placeId: "fake-broken-bridge",
+    label: "Old bridge",
+  });
+
+  await (await openDelete(page, DAY_2, "Old bridge")).confirm.click();
+  await expect(cards).toHaveText(["Old Goa Church", "Spice Farm"]);
+  expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+});
+
+/** Only presses keys, so it fails when the keyboard cannot reach the control. */
+async function tabTo(page: Page, control: Locator, key: "Tab" | "Shift+Tab" = "Tab") {
+  await expect(control).toBeVisible();
+  for (let presses = 0; presses < 20; presses++) {
+    if (await control.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press(key);
+  }
+  await expect(control).toBeFocused();
+}
+
+test("a trip can be built, edited and trimmed with only the keyboard", async ({ page }) => {
+  await openPlanner(page, SAVED_TRIP);
+  const day = dayPanel(page, DAY_1);
+  const cards = day.getByRole("listitem");
+  const dialog = page.getByRole("dialog");
+  const inDay = (name: string) => day.getByRole("button", { name, exact: true });
+  const inDialog = (name: string) => dialog.getByRole("button", { name, exact: true });
+  const press = (key: string) => page.keyboard.press(key);
+
+  async function pick(place: string) {
+    await expect(dialog.getByRole("combobox")).toBeFocused();
+    await page.keyboard.type(place);
+    await expect(dialog.getByRole("option", { name: place })).toBeVisible();
+    await press("Enter");
+    await expect(dialog.getByRole("textbox", { name: "Name" })).toBeFocused();
+    await expect(inDialog("Add place")).not.toHaveAttribute("aria-busy");
+    await tabTo(page, inDialog("Add place"));
+    await press("Enter");
+  }
+
+  await tabTo(page, inDay("Add a place"));
+  await press("Enter");
+  await pick("Sea View Hotel");
+  await expectFocusedCard(page, cards.first(), "Sea View Hotel");
+  await expect(day).toContainText("Staying at Sea View Hotel");
+
+  await tabTo(page, inDay("Add a place before Sea View Hotel"), "Shift+Tab");
+  await press("Enter");
+  await pick("Baga Beach");
+  await expect(cards).toHaveText(["Baga Beach", "Sea View Hotel"]);
+  await expectFocusedCard(page, cards.first(), "Baga Beach");
+
+  await tabTo(page, inDay(AT_THE_END));
+  await press("Enter");
+  await expect(dialog.getByRole("combobox")).toBeFocused();
+  await page.keyboard.type("Garden table");
+  await tabTo(page, inDialog("Add your own card"));
+  await press("Enter");
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Garden table");
+  await tabTo(page, inDialog("Add card"));
+  await press("Enter");
+  await expect(cards).toHaveText(["Baga Beach", "Sea View Hotel", "Garden table"]);
+  await expectFocusedCard(page, cards.last(), "Garden table");
+  await expect(day).toContainText("Where are you staying?");
+
+  await press("Enter");
+  await tabTo(page, dialog.getByRole("textbox", { name: "Note" }));
+  await page.keyboard.type("Book ahead");
+  await tabTo(page, inDialog("Save"));
+  await press("Enter");
+  await expectFocusedCard(page, cards.last(), "Garden tableBook ahead");
+
+  await press("Enter");
+  await tabTo(page, inDialog("Delete"));
+  await press("Enter");
+  const { confirm } = await confirmation(page, DAY_1, "Garden table");
+  await tabTo(page, confirm);
+  await press("Enter");
+  await expect(cards).toHaveText(["Baga Beach", "Sea View Hotel"]);
+  await expectFocusedCard(page, cards.last(), "Sea View Hotel");
+  await expect(day).toContainText("Staying at Sea View Hotel");
+
+  await page.reload();
+  await expect(cards).toHaveText(["Baga Beach", "Sea View Hotel"]);
+});
+
+test("places can be added to and deleted from the last day of a 30-day trip", async ({ page }) => {
+  const trip = longTrip();
+  await openPlanner(page, trip);
+  const lastDay = "Sunday 14 February";
+  const cards = dayPanel(page, lastDay).getByRole("listitem");
+  const popUp = await openAdd(page, lastDay, AT_THE_END);
+  await popUp.pick("Hampi");
+  expect(await horizontalOverflow(page)).toBe(0);
+  await popUp.addPlace.click();
+  await expect(cards).toHaveCount(11);
+  await expectFocusedCard(page, cards.last(), "Hampi");
+  expect(await horizontalOverflow(page)).toBe(0);
+
+  const { confirm } = await openDelete(page, lastDay, "Hampi");
+  await confirm.click();
+  await expect(cards).toHaveCount(10);
+  await expect(cards.last().getByRole("button", { name: /^Edit / })).toBeFocused();
+  await expect(cards.last()).toBeInViewport({ ratio: 1 });
+  expect(await horizontalOverflow(page)).toBe(0);
+  expect(await savedTrip(page)).toEqual(trip);
+});
