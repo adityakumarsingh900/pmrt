@@ -24,7 +24,10 @@ function place(
   };
 }
 
-/** Routes to or from these places are slow, fail, or do not exist. */
+/**
+ * Routes to or from these places are slow, fail, or do not exist.
+ * Details of the slow and failing places are slow or fail too. Searching still finds all three.
+ */
 export const SLOW_PLACE_ID = "fake-slow-lighthouse";
 export const FAILING_PLACE_ID = "fake-broken-bridge";
 export const NO_ROUTE_PLACE_ID = "fake-remote-island";

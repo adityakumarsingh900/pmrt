@@ -116,6 +116,27 @@ describe("fakePlaceProvider.getPlace", () => {
   });
 });
 
+describe("fakePlaceProvider with the slow and failing places", () => {
+  test("getPlace takes longer for the slow place", async () => {
+    const request = fakePlaceProvider.getPlace(SLOW_PLACE_ID);
+    await expectToTake(request, FAKE_SLOW_DELAY_MS);
+    expect(await request).toMatchObject({ placeId: SLOW_PLACE_ID });
+  });
+
+  test("getPlace rejects for the failing place after the normal delay", async () => {
+    const request = fakePlaceProvider.getPlace(FAILING_PLACE_ID);
+    const rejection = expect(request).rejects.toThrow("Fake place failure");
+    await expectToTake(request, FAKE_DELAY_MS);
+    await rejection;
+  });
+
+  test.each([SLOW_PLACE_ID, FAILING_PLACE_ID])("search still finds %s", async (placeId) => {
+    const { label } = FAKE_PLACES.find((place) => place.placeId === placeId)!;
+    const results = await finish(fakePlaceProvider.search(label));
+    expect(results.map((result) => result.placeId)).toContain(placeId);
+  });
+});
+
 describe("fakeRouteProvider.getRoute", () => {
   test("returns whole minutes and meters", async () => {
     const route = await finish(getRoute(HOTEL, "fake-stone-temple"));

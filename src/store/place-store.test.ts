@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { PlaceDetails } from "@/providers/types";
 import { createPlaceStore } from "./place-store";
 
@@ -34,7 +34,7 @@ beforeEach(() => {
 
 test("stores the details after a successful request", async () => {
   const store = newStore();
-  store.getState().request("beach");
+  void store.getState().request("beach");
   expect(store.getState().places).toEqual({});
 
   calls[0].resolve(beach);
@@ -44,8 +44,8 @@ test("stores the details after a successful request", async () => {
 
 test("shares one lookup between requests made while it loads", async () => {
   const store = newStore();
-  store.getState().request("beach");
-  store.getState().request("beach");
+  void store.getState().request("beach");
+  void store.getState().request("beach");
   expect(requestedIds()).toEqual(["beach"]);
 
   calls[0].resolve(beach);
@@ -55,18 +55,18 @@ test("shares one lookup between requests made while it loads", async () => {
 
 test("does not look up a stored place again", async () => {
   const store = newStore();
-  store.getState().request("beach");
+  void store.getState().request("beach");
   calls[0].resolve(beach);
   await settle();
 
-  store.getState().request("beach");
+  void store.getState().request("beach");
   expect(requestedIds()).toEqual(["beach"]);
 });
 
 test("keeps the result of each place, whichever finishes first", async () => {
   const store = newStore();
-  store.getState().request("beach");
-  store.getState().request("fort");
+  void store.getState().request("beach");
+  void store.getState().request("fort");
   expect(requestedIds()).toEqual(["beach", "fort"]);
 
   calls[1].resolve(fort);
@@ -82,14 +82,14 @@ test("stores nothing after a failure, and the next request tries again", async (
   const store = newStore();
   const onChange = vi.fn();
   store.subscribe(onChange);
-  store.getState().request("beach");
+  void store.getState().request("beach");
   calls[0].reject(new Error("Lookup failed"));
   await settle();
   expect(store.getState().places).toEqual({});
   expect(onChange).not.toHaveBeenCalled();
   expect(requestedIds()).toEqual(["beach"]);
 
-  store.getState().request("beach");
+  void store.getState().request("beach");
   expect(requestedIds()).toEqual(["beach", "beach"]);
   calls[1].resolve(beach);
   await settle();
@@ -98,10 +98,43 @@ test("stores nothing after a failure, and the next request tries again", async (
 
 test("a failing place does not affect another", async () => {
   const store = newStore();
-  store.getState().request("beach");
-  store.getState().request("fort");
+  void store.getState().request("beach");
+  void store.getState().request("fort");
   calls[0].reject(new Error("Lookup failed"));
   calls[1].resolve(fort);
   await settle();
   expect(store.getState().places).toEqual({ fort });
+});
+
+describe("the promise from request", () => {
+  test("gives the details to every call made during one lookup", async () => {
+    const store = newStore();
+    const requests = [store.getState().request("beach"), store.getState().request("beach")];
+    expect(requestedIds()).toEqual(["beach"]);
+
+    calls[0].resolve(beach);
+    expect(await Promise.all(requests)).toEqual([beach, beach]);
+  });
+
+  test("resolves at once for a stored place", async () => {
+    const store = newStore();
+    const first = store.getState().request("beach");
+    calls[0].resolve(beach);
+    await first;
+
+    expect(await store.getState().request("beach")).toEqual(beach);
+    expect(requestedIds()).toEqual(["beach"]);
+  });
+
+  test("gives undefined after a failure, and the next call tries again", async () => {
+    const store = newStore();
+    const failed = store.getState().request("beach");
+    calls[0].reject(new Error("Lookup failed"));
+    expect(await failed).toBeUndefined();
+
+    const retry = store.getState().request("beach");
+    expect(requestedIds()).toEqual(["beach", "beach"]);
+    calls[1].resolve(beach);
+    expect(await retry).toEqual(beach);
+  });
 });
