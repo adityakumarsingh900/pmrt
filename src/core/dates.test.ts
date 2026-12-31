@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addDays, tripDates, weekday } from "./dates";
+import { addDays, isPastDate, tripDates, weekday } from "./dates";
 
 describe("addDays", () => {
   test.each([
@@ -25,7 +25,23 @@ describe("weekday", () => {
   });
 });
 
+describe("isPastDate", () => {
+  test.each([
+    ["yesterday", "2027-01-04", "2027-01-05", true],
+    ["today", "2027-01-05", "2027-01-05", false],
+    ["tomorrow", "2027-01-06", "2027-01-05", false],
+    ["the last day of the previous year", "2026-12-31", "2027-01-01", true],
+    ["the first day of the next year", "2027-01-01", "2026-12-31", false],
+  ])("handles %s", (_name, date, today, expected) => {
+    expect(isPastDate(date, today)).toBe(expected);
+  });
+});
+
 describe("tripDates", () => {
+  test("returns null without a start date", () => {
+    expect(tripDates({ days: [{ id: "day-1", stops: [] }] })).toBeNull();
+  });
+
   test("gives each day its date and weekday without changing the trip", () => {
     const fourDayTrip = () => ({
       startDate: "2028-02-27",

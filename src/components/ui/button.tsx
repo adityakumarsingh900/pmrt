@@ -1,7 +1,8 @@
 "use client";
 
 import type { ComponentProps, MouseEvent } from "react";
-import { CONTROL, DARKEN_ON_HOVER, TINT_ON_HOVER } from "./control-styles";
+import { BUTTON_SHAPE, CONTROL, DARKEN_ON_HOVER, TINT_ON_HOVER } from "./control-styles";
+import { Spinner } from "./spinner";
 
 type ButtonProps = ComponentProps<"button"> & {
   /** `ghost` is only for panels and cards. */
@@ -40,19 +41,10 @@ export function Button({
       {...(loading && { "aria-disabled": true, "aria-busy": true })}
       type={type}
       onClick={loading ? ignoreClick : onClick}
-      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 border px-3.75 py-1.75 text-14 font-semibold pointer-fine:min-h-9 pointer-fine:py-1.25 ${CONTROL} ${COLOURS[variant]} ${loading ? "enabled:cursor-progress" : hover} ${className}`}
+      className={`${BUTTON_SHAPE} ${CONTROL} ${COLOURS[variant]} ${loading ? "enabled:cursor-progress" : hover} ${className}`}
     >
       {loading && <Spinner />}
       {children}
     </button>
-  );
-}
-
-function Spinner() {
-  return (
-    <span
-      aria-hidden
-      className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
-    />
   );
 }

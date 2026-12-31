@@ -14,14 +14,13 @@ export function TextField({
   id,
   className = "",
   "aria-describedby": describedBy,
+  "aria-invalid": invalid,
   ...props
 }: TextFieldProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const hintId = hint && `${inputId}-hint`;
   const errorId = error && `${inputId}-error`;
-  // The thicker border takes its extra pixel from the padding, so the text does not move.
-  const edge = error ? "border-2 border-danger px-2.75" : "border border-field-line px-3";
 
   return (
     <div className={`flex min-w-0 flex-col gap-1 wrap-anywhere ${className}`}>
@@ -32,9 +31,10 @@ export function TextField({
         {...props}
         id={inputId}
         aria-describedby={[describedBy, hintId, errorId].filter(Boolean).join(" ") || undefined}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={error ? true : invalid}
         // 16 px on every device, because iPhones zoom in on smaller text.
-        className={`min-h-11 w-full min-w-0 appearance-none rounded-button bg-card py-2 text-16 text-ink placeholder:text-ink-soft disabled:cursor-not-allowed disabled:bg-accent-soft disabled:text-ink-soft ${edge}`}
+        // The thicker error border takes its extra pixel from the padding, so the text does not move.
+        className="min-h-11 w-full min-w-0 appearance-none rounded-button border border-field-line bg-card px-3 py-2 text-16 text-ink placeholder:text-ink-soft disabled:cursor-not-allowed disabled:bg-accent-soft disabled:text-ink-soft aria-invalid:border-2 aria-invalid:border-danger aria-invalid:px-2.75"
       />
       {hint && (
         <p id={hintId} className="text-13 text-ink-soft">

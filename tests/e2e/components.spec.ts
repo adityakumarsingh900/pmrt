@@ -1,43 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { contrast, parseColor } from "../unit/contrast";
+import { horizontalOverflow, lightestPixelBehind } from "./helpers";
 
 const PREVIEW_PATH = "/dev/components";
-
-function horizontalOverflow(page: Page) {
-  // Not the root's `clientWidth`: it can include the space kept for the scrollbar.
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.body.offsetWidth,
-  );
-}
-
-/** The lightest colour painted behind `text`, read from a screenshot with the text hidden. */
-async function lightestPixelBehind(page: Page, text: Locator) {
-  await text.evaluate((element) => {
-    element.style.color = "transparent";
-  });
-  const png = (await text.screenshot()).toString("base64");
-  const [r, g, b] = await page.evaluate(async (data) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("No canvas context");
-    context.drawImage(image, 0, 0);
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    let lightest = [0, 0, 0];
-    for (let i = 0; i < pixels.length; i += 4) {
-      const pixel = [pixels[i], pixels[i + 1], pixels[i + 2]];
-      if (pixel[0] + pixel[1] + pixel[2] > lightest[0] + lightest[1] + lightest[2]) {
-        lightest = pixel;
-      }
-    }
-    return lightest;
-  }, png);
-  return { r, g, b, alpha: 1 };
-}
 
 test("preview page loads without console errors", async ({ page }) => {
   const errors: string[] = [];
@@ -278,6 +243,73 @@ for (const { photo, lines } of [
     expect(contrast(parseColor(colour), behind)).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+test("a photo card shows its photo, and is the same size without one", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const withPhoto = page.getByRole("group", { name: "Card with a photo" });
+  const withoutPhoto = page.getByRole("group", { name: "Card without a photo" });
+
+  const image = withPhoto.getByRole("img");
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await expect(withoutPhoto.getByRole("img")).toHaveCount(0);
+  // The photo and the white card, not only the elements around them, fill the same space.
+  const photoSize = await pageBox(image);
+  const whiteCard = withoutPhoto.locator(".bg-card");
+  const whiteSize = await pageBox(whiteCard);
+  expect(photoSize.width).toBe(172);
+  expect(photoSize.height).toBe(215);
+  expect(whiteSize.width).toBe(photoSize.width);
+  expect(whiteSize.height).toBe(photoSize.height);
+});
+
+test("a long name stays inside its photo card", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const demo = page.getByRole("group", { name: "Card with a long name" });
+  const card = await pageBox(demo.getByRole("img"));
+  const title = demo.getByText(/^Llanfair/);
+  const subtitle = demo.getByText(/^Isle of Anglesey/);
+
+  // Two lines of the name, and one of the subtitle.
+  await expect(title).toHaveCSS("height", "48px");
+  await expect(subtitle).toHaveCSS("height", "20px");
+  for (const text of [title, subtitle]) {
+    const box = await pageBox(text);
+    expect(box.x).toBeGreaterThanOrEqual(card.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+    expect(box.y).toBeGreaterThanOrEqual(card.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(card.y + card.height);
+  }
+  // The long word wraps instead of being cut off at the side.
+  expect(await title.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+});
+
+test("a button over a photo card shows its whole focus ring", async ({ page }) => {
+  await page.goto(PREVIEW_PATH);
+  const demo = page.getByRole("group", { name: "Card with a button over it" });
+  const button = demo.getByRole("button", { name: "Choose Hampi" });
+
+  await button.focus();
+  await expect(button).toBeFocused();
+  await expect(button).toHaveCSS("outline-style", "solid");
+  await expect(button).toHaveCSS("box-shadow", "rgb(11, 33, 52) 0px 0px 0px 2px");
+
+  const overflows = await button.evaluate((element) => {
+    const found: string[] = [];
+    let parent = element.parentElement;
+    while (parent) {
+      found.push(getComputedStyle(parent).overflow);
+      if (parent.role === "group") break;
+      parent = parent.parentElement;
+    }
+    return found;
+  });
+  // The card's outer element and the demo around it.
+  expect(overflows).toEqual(["visible", "visible"]);
+});
 
 test("a panel can be a region, and a card an article", async ({ page }) => {
   await page.goto(PREVIEW_PATH);

@@ -40,6 +40,17 @@ describe("createTrip", () => {
     expect(trip.checklist.map(withoutId)).toEqual(createDefaultChecklist(counter()).map(withoutId));
   });
 
+  test.each<[string, NewTrip]>([
+    ["missing", { destination: input.destination, dayCount: 4 }],
+    ["undefined", { ...input, startDate: undefined }],
+  ])("leaves out the start date key when it is %s", (_name, undated) => {
+    const trip = createTrip(undated, counter());
+
+    expect(trip).not.toHaveProperty("startDate");
+    expect(tripDocSchema.safeParse(trip).success).toBe(true);
+    expect(trip.days).toHaveLength(4);
+  });
+
   test("stores no derived values", () => {
     const trip = createTrip(input, counter());
 
