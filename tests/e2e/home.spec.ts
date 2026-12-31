@@ -278,11 +278,10 @@ test("a photo that fails to load does not block submitting", async ({ page }) =>
   await expect(page).toHaveURL("/planner");
 });
 
-test("the planner without a trip links to Home", async ({ page }) => {
+test("the planner without a trip goes to Home", async ({ page }) => {
   await page.goto("/planner");
-  await expect(page.getByRole("heading", { level: 1, name: "No trip yet" })).toBeVisible();
-  await page.getByRole("link", { name: "Start a trip on the home page" }).click();
   await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
 });
 
 const storedText = (page: Page) => page.evaluate((key) => localStorage.getItem(key), TRIP_KEY);

@@ -1,0 +1,58 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CheckIcon } from "@/components/ui/icons";
+import type { TripDoc } from "@/core/trip";
+import { tripTitle } from "@/core/trip-title";
+import { formatTripSummary } from "@/lib/format-date";
+import { useTripStore } from "@/store/use-trip-store";
+import { TripNameField } from "./trip-name-field";
+
+const VIEWS = [
+  { href: "/planner", label: "Planner" },
+  { href: "/dashboard", label: "Dashboard" },
+] as const;
+
+export function TripHeader({ trip }: { trip: TripDoc }) {
+  const pathname = usePathname();
+  const saveFailed = useTripStore((state) => state.saveStatus === "failed");
+
+  return (
+    <header className="flex flex-wrap items-center gap-x-6 gap-y-3 py-4">
+      <div className="min-w-0 flex-[1_1_260px]">
+        <h1 className="sr-only">{tripTitle(trip)}</h1>
+        <TripNameField trip={trip} />
+        <p className="text-14 wrap-anywhere text-on-backdrop-soft">
+          {trip.destination.label}, {formatTripSummary(null, trip.days.length)}
+        </p>
+      </div>
+      <nav aria-label="View" className="flex rounded-card bg-panel p-1 text-ink">
+        {VIEWS.map(({ href, label }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={pathname === href ? "page" : undefined}
+            className="inline-flex min-h-11 items-center rounded-button px-4.5 text-14 font-semibold transition-[background-color] not-aria-[current=page]:hover:bg-ink/8 aria-[current=page]:bg-accent aria-[current=page]:text-on-accent pointer-fine:min-h-9"
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {/* Always in the page, because screen readers can miss a status that arrives with its text. */}
+      <p
+        role="status"
+        className="flex flex-[1_1_260px] items-center gap-1.5 text-14 text-on-backdrop-soft md:justify-end"
+      >
+        {saveFailed ? (
+          "Couldn't save on this device"
+        ) : (
+          <>
+            <CheckIcon />
+            Saved on this device
+          </>
+        )}
+      </p>
+    </header>
+  );
+}
