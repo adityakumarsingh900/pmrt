@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import type { Stop, TripDoc } from "../../src/core/trip";
+import { MAX_DAYS, type Stop, type TripDoc } from "../../src/core/trip";
 import { FAKE_PLACES } from "../../src/providers/fake-places";
 import { TRIP_KEY } from "../../src/store/trip-storage";
 
@@ -111,6 +111,26 @@ export const PLANNED_TRIP: TripDoc = {
     },
   ],
 };
+
+/** The longest trip the app allows, with 10 places a day. Some are custom cards, and some cannot be found. */
+export function longTrip(): TripDoc {
+  const kinds: Omit<Stop, "id">[] = [
+    ...FAKE_PLACES.slice(0, 18).map(({ placeId, label, isLodging }) => ({ placeId, label, isLodging })),
+    { placeId: "fake-lost-lagoon", label: "Lost Lagoon" },
+    { label: "Garden table", note: "Dinner at Maria's" },
+  ];
+  return {
+    ...SAVED_TRIP,
+    days: Array.from({ length: MAX_DAYS }, (_, day) => ({
+      id: `d${day + 1}`,
+      stops: Array.from({ length: 10 }, (_, index) => ({
+        // Moves along by 3 each day, so the days differ.
+        ...kinds[(day * 3 + index) % kinds.length],
+        id: `d${day + 1}-s${index + 1}`,
+      })),
+    })),
+  };
+}
 
 /** The days on the planner, in order. */
 export async function expectDays(page: Page, names: string[]) {

@@ -4,6 +4,7 @@ import {
   collectErrors,
   expectDays,
   horizontalOverflow,
+  longTrip,
   openHome,
   PLANNED_TRIP,
   SAVED_TRIP,
@@ -370,6 +371,95 @@ test("a long hotel name stays inside the date column", async ({ page }) => {
     const overflow = await content.evaluate((element) => element.scrollWidth - element.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   }
+});
+
+test("a new trip can be renamed, refreshed and continued from Home", async ({ page }) => {
+  const { submit, card } = await openHome(page);
+  await card("Goa").click();
+  await submit.click();
+  await expect(page).toHaveURL("/planner");
+  await expect(page.getByText("No places yet")).toHaveCount(3);
+
+  await nameField(page).fill("Beach week");
+  await page.keyboard.press("Enter");
+  await expect(title(page, "Beach week")).toBeVisible();
+  const renamed = await savedTrip(page);
+  expect(renamed.title).toBe("Beach week");
+
+  await page.reload();
+  await expect(nameField(page)).toHaveValue("Beach week");
+  await expect(page.getByText("No places yet")).toHaveCount(3);
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Continue planning" }).click();
+  await expect(page).toHaveURL("/planner");
+  await expect(nameField(page)).toHaveValue("Beach week");
+  await expect(page.getByText("No places yet")).toHaveCount(3);
+  expect(await savedTrip(page)).toEqual(renamed);
+});
+
+test("a hint action is still there after visiting the dashboard", async ({ page }) => {
+  await openPlanner(page, PLANNED_TRIP);
+  await backButton(page, DAY_2).click();
+  const views = page.getByRole("navigation", { name: "View" });
+  await views.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await views.getByRole("link", { name: "Planner" }).click();
+  await expect(page).toHaveURL("/planner");
+
+  const panel = dayPanel(page, DAY_2);
+  await expect(panel).toContainText("Staying at Sea View Hotel");
+  await expect(panel.getByRole("listitem")).toHaveText([
+    "Old Goa Church",
+    "Spice Farm",
+    "Sea View Hotel",
+  ]);
+});
+
+test("a 30-day trip shows every place, and its last row scrolls to the end", async ({ page }) => {
+  await openPlanner(page, longTrip());
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(30);
+  await expect(page.getByRole("main").getByRole("group").getByRole("listitem")).toHaveCount(300);
+  expect(await horizontalOverflow(page)).toBe(0);
+
+  const lastRow = row(page, "Sunday 14 February");
+  const lastCard = lastRow.getByRole("listitem").last();
+  await lastRow.scrollIntoViewIfNeeded();
+  await expect(lastCard).not.toBeInViewport();
+  await lastRow.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth;
+  });
+  await expect(lastCard).toBeInViewport({ ratio: 1 });
+  expect(await horizontalOverflow(page)).toBe(0);
+});
+
+test("a place on several days shows its photo on each", async ({ page }) => {
+  const days = ["d1", "d2", "d3"].map((id) => ({
+    id,
+    stops: [{ id: `${id}-goa`, placeId: "fake-goa", label: `Goa on ${id}` }],
+  }));
+  await openPlanner(page, { ...SAVED_TRIP, days });
+  const cards = page.getByRole("main").getByRole("group").getByRole("listitem");
+  await expect(cards).toHaveText(["Goa on d1", "Goa on d2", "Goa on d3"]);
+  for (const card of await cards.all()) {
+    await card.scrollIntoViewIfNeeded();
+    const image = card.locator("img");
+    await expect(image).toHaveCount(1);
+    await expect
+      .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+});
+
+test("no clock times on the planner or the dashboard", async ({ page }) => {
+  const clockTime = /\b\d{1,2}:\d{2}\b|\b\d{1,2}\s?(am|pm)\b/i;
+  await openPlanner(page, PLANNED_TRIP);
+  await expect(page.getByText("Garden table")).toBeVisible();
+  expect(await page.locator("body").innerText()).not.toMatch(clockTime);
+
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
+  expect(await page.locator("body").innerText()).not.toMatch(clockTime);
 });
 
 const LONG_CARD = "Place with long text";
