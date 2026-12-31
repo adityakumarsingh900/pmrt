@@ -1,5 +1,7 @@
+"use client";
+
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Card } from "./card";
 import { PhotoOverlay } from "./photo-overlay";
 
@@ -15,7 +17,10 @@ type PhotoCardProps = {
   children?: ReactNode;
 };
 
-/** Not a button itself. Pass the card's controls as `children`. */
+/**
+ * Not a button itself. Pass the card's controls as `children`.
+ * A photo that fails to load is left out, as if there were none.
+ */
 export function PhotoCard({
   title,
   subtitle,
@@ -24,12 +29,22 @@ export function PhotoCard({
   className = "",
   children,
 }: PhotoCardProps) {
+  // The address and not a flag, so a different photo is still tried.
+  const [failedSrc, setFailedSrc] = useState<string>();
+
   return (
     <div className={`relative ${className}`}>
       <Card className="relative h-full overflow-hidden">
-        {photo ? (
+        {photo && photo.src !== failedSrc ? (
           <>
-            <Image src={photo.src} alt={photo.alt} fill sizes={sizes} className="object-cover" />
+            <Image
+              src={photo.src}
+              alt={photo.alt}
+              fill
+              sizes={sizes}
+              className="object-cover"
+              onError={() => setFailedSrc(photo.src)}
+            />
             <PhotoOverlay>
               <CardText title={title} subtitle={subtitle} />
             </PhotoOverlay>

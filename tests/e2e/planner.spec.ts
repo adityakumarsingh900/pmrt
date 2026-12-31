@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { collectErrors, openHome, SAVED_TRIP, savedTrip, store } from "./helpers";
 
 let errors: string[];
@@ -147,4 +147,88 @@ test("the planner with an unreadable trip goes to Home, which explains it", asyn
   await expect(
     page.getByRole("status").filter({ hasText: "We couldn't open your saved trip" }),
   ).toBeVisible();
+});
+
+const LONG_CARD = "Place with long text";
+const PLACE_CARDS = [
+  { example: "Place with a photo", name: "Goa with friends", hasPhoto: true },
+  { example: "Place with a note", name: "Fort Aguada", hasPhoto: true },
+  { example: "Custom place, no photo", name: "Garden table", hasPhoto: false },
+  { example: LONG_CARD, name: /^Llanfair/, hasPhoto: true },
+  { example: "Place that cannot be found", name: "Lost Lagoon", hasPhoto: false },
+];
+
+async function openPlaceCard(page: Page, example: string) {
+  await page.goto("/dev/components");
+  const demo = page.getByRole("group", { name: example, exact: true });
+  await demo.scrollIntoViewIfNeeded();
+  // The photo has an empty `alt`, so it has no `img` role.
+  return { demo, card: demo.locator(".bg-card"), image: demo.locator("img") };
+}
+
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("Not visible");
+  return box;
+}
+
+for (const { example, name, hasPhoto } of PLACE_CARDS) {
+  test(`place card: ${example}`, async ({ page }) => {
+    const { demo, card, image } = await openPlaceCard(page, example);
+    await expect(demo.getByText(name)).toBeVisible();
+    if (hasPhoto) {
+      await expect
+        .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+        .toBeGreaterThan(0);
+    } else {
+      // Longer than a lookup takes, so a late photo would show.
+      await page.waitForTimeout(600);
+      await expect(image).toHaveCount(0);
+    }
+    expect(await boxOf(card)).toMatchObject({ width: 172, height: 122 });
+  });
+}
+
+test("a place card shows its note on one line", async ({ page }) => {
+  const { demo } = await openPlaceCard(page, "Place with a note");
+  const note = demo.getByText("Bring water and a hat");
+  await expect(note).toBeVisible();
+  await expect(note).toHaveCSS("height", "20px");
+  await expect(page.getByText("Dinner at Maria's")).toBeVisible();
+});
+
+test("a long name and note stay inside the place card", async ({ page }) => {
+  const { demo, card, image } = await openPlaceCard(page, LONG_CARD);
+  await expect(image).toBeVisible();
+  const title = demo.getByText(/^Llanfair/);
+  const note = demo.getByText(/^Ask at the desk/);
+  await expect(title).toHaveCSS("height", "48px");
+  await expect(note).toHaveCSS("height", "20px");
+  await expect(note).toHaveCSS("text-overflow", "ellipsis");
+
+  const outer = await boxOf(card);
+  for (const text of [title, note]) {
+    const box = await boxOf(text);
+    expect(box.x).toBeGreaterThanOrEqual(outer.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width);
+    expect(box.y).toBeGreaterThanOrEqual(outer.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(outer.y + outer.height);
+  }
+});
+
+test("a place card whose photo does not load shows its name and no image", async ({ page }) => {
+  // Held back until the image is on the page, so the test cannot pass before it was tried.
+  const { promise: imageShown, resolve: failPhotos } = Promise.withResolvers<void>();
+  await page.route("**/_next/image?*", async (route) => {
+    await imageShown;
+    await route.abort();
+  });
+  const { demo, card, image } = await openPlaceCard(page, "Place with a photo");
+  await expect(image).toHaveCount(1);
+  failPhotos();
+  await expect(image).toHaveCount(0);
+  await expect(demo.getByText("Goa with friends")).toBeVisible();
+  expect(await boxOf(card)).toMatchObject({ width: 172, height: 122 });
+  // Each blocked request logs an error, so this test does not check for them.
+  errors = [];
 });
