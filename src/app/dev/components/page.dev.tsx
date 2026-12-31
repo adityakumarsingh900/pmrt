@@ -3,8 +3,10 @@ import { ButtonDemos } from "./button-demos";
 import { DialogDemos } from "./dialog-demos";
 import { PhotoCardDemos } from "./photo-card-demos";
 import { PlaceCardDemos } from "./place-card-demos";
+import { PlaceFormDemos } from "./place-form-demos";
 import { PlaceSearchDemos } from "./place-search-demos";
 import { PhotoOverlayDemos, SurfaceDemos } from "./surface-demos";
+import { TextAreaDemos } from "./text-area-demos";
 import { TextFieldDemos } from "./text-field-demos";
 
 export const metadata: Metadata = { title: "Components" };
@@ -106,6 +108,11 @@ export default function ComponentsPage() {
       </section>
 
       <section>
+        <h2 className="mb-4 text-24 font-semibold">Text areas</h2>
+        <TextAreaDemos />
+      </section>
+
+      <section>
         <h2 className="mb-4 text-24 font-semibold">Panel, card and badge</h2>
         <SurfaceDemos />
       </section>
@@ -128,6 +135,11 @@ export default function ComponentsPage() {
       <section>
         <h2 className="mb-4 text-24 font-semibold">Place search</h2>
         <PlaceSearchDemos />
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-24 font-semibold">Place form</h2>
+        <PlaceFormDemos />
       </section>
 
       <section>
