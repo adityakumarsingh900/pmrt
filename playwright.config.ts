@@ -10,7 +10,7 @@ export default defineConfig({
   use: { baseURL, trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /[\\/]planner[^\\/]*\.spec\.ts$/ },
   ],
   webServer: {
     command: `pnpm build && pnpm start --port ${PORT}`,

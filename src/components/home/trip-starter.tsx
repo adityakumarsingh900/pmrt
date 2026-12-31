@@ -8,6 +8,7 @@ import { Panel } from "@/components/ui/panel";
 import type { Destination } from "@/content/destinations";
 import { addDays, isPastDate } from "@/core/dates";
 import { dayCountSchema, MAX_DAYS, type NewTrip } from "@/core/trip";
+import { tripTitle } from "@/core/trip-title";
 import { formatTripRange } from "@/lib/format-date";
 import { localToday, useToday } from "@/lib/use-today";
 import type { PlaceSuggestion } from "@/providers/types";
@@ -82,9 +83,7 @@ export function TripStarter() {
 
   // While creating, the store already holds the new trip, which must not show up here.
   const savedTrip = creating ? null : trip;
-  const savedTitle = savedTrip
-    ? savedTrip.title.trim() || `Trip to ${savedTrip.destination.label}`
-    : "";
+  const savedTitle = savedTrip ? tripTitle(savedTrip) : "";
 
   function edit(change: Partial<Fields>) {
     if (creating) return;

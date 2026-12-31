@@ -4,6 +4,7 @@ import { TRIP_KEY } from "../../src/store/trip-storage";
 import { contrast, parseColor } from "../unit/contrast";
 import {
   collectErrors,
+  expectDays,
   horizontalOverflow,
   lightestPixelBehind,
   openHome,
@@ -102,10 +103,7 @@ test("searching, picking and submitting opens the planner", async ({ page }) => 
 
   await expect(page).toHaveURL("/planner");
   await expect(page.getByRole("heading", { level: 1, name: "Trip to Hampi" })).toBeVisible();
-  await expect(page.getByRole("listitem")).toHaveText([
-    "Wednesday 30 December",
-    "Thursday 31 December",
-  ]);
+  await expectDays(page, ["Wednesday 30 December", "Thursday 31 December"]);
   await expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
 });
 
@@ -201,7 +199,7 @@ test("each wrong field shows an error and gets focus", async ({ page }) => {
   await expect(daysError).toHaveCount(0);
   await days.press("Enter");
   await expect(page).toHaveURL("/planner");
-  await expect(page.getByRole("listitem")).toHaveText(["Tuesday 29 December"]);
+  await expectDays(page, ["Tuesday 29 December"]);
 });
 
 test("every field is white with a border that turns red when wrong", async ({ page }) => {
@@ -255,7 +253,7 @@ test("a double click creates one trip, and Back shows an empty form", async ({ p
   await submit.dblclick();
 
   await expect(page).toHaveURL("/planner");
-  await expect(page.getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
   expect(await page.evaluate(() => (window as unknown as { saves: number }).saves)).toBe(1);
 
   await page.goBack();
@@ -278,11 +276,10 @@ test("a photo that fails to load does not block submitting", async ({ page }) =>
   await expect(page).toHaveURL("/planner");
 });
 
-test("the planner without a trip links to Home", async ({ page }) => {
+test("the planner without a trip goes to Home", async ({ page }) => {
   await page.goto("/planner");
-  await expect(page.getByRole("heading", { level: 1, name: "No trip yet" })).toBeVisible();
-  await page.getByRole("link", { name: "Start a trip on the home page" }).click();
   await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
 });
 
 const storedText = (page: Page) => page.evaluate((key) => localStorage.getItem(key), TRIP_KEY);
@@ -323,7 +320,7 @@ for (const { name, trip, title, summary, firstDay } of [
 
     await saved.getByRole("link", { name: "Continue planning" }).click();
     await expect(page).toHaveURL("/planner");
-    await expect(page.getByRole("listitem").first()).toHaveText(firstDay);
+    await expect(page.getByRole("heading", { level: 2 }).first()).toHaveAccessibleName(firstDay);
   });
 }
 
@@ -365,7 +362,7 @@ test("replacing the saved trip opens the planner with the new one", async ({ pag
 
   await expect(page).toHaveURL("/planner");
   await expect(page.getByRole("heading", { level: 1, name: "Trip to Jaipur" })).toBeVisible();
-  await expect(page.getByRole("listitem")).toHaveCount(3);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(3);
   expect((await savedTrip(page)).title).toBe("Trip to Jaipur");
 
   await page.goBack();
