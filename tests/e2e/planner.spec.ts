@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { Stop, TripDoc } from "../../src/core/trip";
 import {
   collectErrors,
   expectDays,
@@ -255,6 +256,120 @@ test("a focused row scrolls with the right arrow key", async ({ page }) => {
   await expect(firstRow).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => firstRow.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+});
+
+const DAY_2 = PLANNED_DAYS[1].date;
+const HINT = "Where are you staying?";
+const backButton = (page: Page, day: string) =>
+  dayPanel(page, day).getByRole("button", { name: /^Back to/ });
+const stayHereButton = (page: Page, day: string) =>
+  dayPanel(page, day).getByRole("button", { name: "I'm staying here", exact: true });
+
+/** The planned trip with other places on its first day. */
+const withFirstDay = (stops: Stop[]): TripDoc => ({
+  ...PLANNED_TRIP,
+  days: [{ id: "d1", stops }, ...PLANNED_TRIP.days.slice(1)],
+});
+
+test("each day shows its stay", async ({ page }) => {
+  await openPlanner(page, PLANNED_TRIP);
+  const [day1, day2, day3, day4, day5] = PLANNED_DAYS.map(({ date }) => dayPanel(page, date));
+  await expect(day1).toContainText("Staying at Sea View Hotel");
+  await expect(day2).toContainText(HINT);
+  await expect(day2.getByRole("button")).toHaveText(["Back to Sea View Hotel", "I'm staying here"]);
+  await expect(day3).toContainText("Staying at Palm Hostel");
+  await expect(day4).toContainText("Still at Palm Hostel");
+  // Its last card is not a hotel, but the final day has no night.
+  await expect(day5).toContainText("Trip ends");
+  await expect(page.getByText(HINT)).toHaveCount(1);
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount(2);
+});
+
+for (const { how, use } of [
+  { how: "a click", use: (button: Locator) => button.click() },
+  { how: "the keyboard", use: (button: Locator) => button.press("Enter") },
+]) {
+  test(`going back to the hotel with ${how} adds its card and is saved`, async ({ page }) => {
+    // Narrow enough that the new card does not fit in the row.
+    await page.setViewportSize({ width: 900, height: 720 });
+    await openPlanner(page, PLANNED_TRIP);
+    await use(backButton(page, DAY_2));
+
+    const cards = ["Old Goa Church", "Spice Farm", "Sea View Hotel"];
+    const panel = dayPanel(page, DAY_2);
+    await expect(panel.getByRole("listitem")).toHaveText(cards);
+    await expect(page.locator(":focus")).toHaveText("Staying at Sea View Hotel");
+    await expect(panel.getByRole("button")).toHaveCount(0);
+    await expect(row(page, DAY_2).getByText("Sea View Hotel")).toBeInViewport({ ratio: 1 });
+    expect(await row(page, DAY_2).evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+
+    await page.reload();
+    await expect(panel).toContainText("Staying at Sea View Hotel");
+    await expect(panel.getByRole("listitem")).toHaveText(cards);
+  });
+
+  test(`staying at the last place with ${how} adds no card and is saved`, async ({ page }) => {
+    await openPlanner(page, PLANNED_TRIP);
+    await use(stayHereButton(page, DAY_2));
+
+    const panel = dayPanel(page, DAY_2);
+    await expect(page.locator(":focus")).toHaveText("Staying at Spice Farm");
+    await expect(panel.getByRole("button")).toHaveCount(0);
+    await expect(panel.getByRole("listitem")).toHaveText(["Old Goa Church", "Spice Farm"]);
+
+    await page.reload();
+    await expect(panel).toContainText("Staying at Spice Farm");
+    await expect(panel.getByRole("listitem")).toHaveText(["Old Goa Church", "Spice Farm"]);
+  });
+}
+
+for (const { what, stops } of [
+  { what: "no earlier hotel", stops: [] },
+  {
+    what: "a custom card as the nearest earlier hotel",
+    stops: [
+      ...PLANNED_TRIP.days[0].stops,
+      { id: "aunt", label: "Aunt's house", isLodging: true },
+    ],
+  },
+]) {
+  test(`the hint with ${what} only offers to stay here`, async ({ page }) => {
+    await openPlanner(page, withFirstDay(stops));
+    const panel = dayPanel(page, DAY_2);
+    await expect(panel).toContainText(HINT);
+    await expect(panel.getByRole("button")).toHaveText(["I'm staying here"]);
+  });
+}
+
+test("a first day without places has no stay yet", async ({ page }) => {
+  await openPlanner(page, withFirstDay([]));
+  await expect(dayPanel(page, PLANNED_DAYS[0].date)).toContainText("No stay yet");
+});
+
+test("a one-day trip shows that the trip ends", async ({ page }) => {
+  await openPlanner(page, { ...PLANNED_TRIP, days: PLANNED_TRIP.days.slice(0, 1) });
+  await expect(dayPanel(page, PLANNED_DAYS[0].date)).toContainText("Trip ends");
+});
+
+test("a long hotel name stays inside the date column", async ({ page }) => {
+  const label = "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch Hotel";
+  await openPlanner(
+    page,
+    withFirstDay([{ id: "long", placeId: "fake-sea-view-hotel", label, isLodging: true }]),
+  );
+  const [day1] = PLANNED_DAYS;
+  const name = dayPanel(page, day1.date).getByText(label).first();
+  for (const [day, content] of [
+    [day1.date, name],
+    [DAY_2, backButton(page, DAY_2)],
+  ] as const) {
+    await expect(content).toContainText(label);
+    const { x, width } = await boxOf(content);
+    expect(x + width).toBeLessThanOrEqual((await boxOf(row(page, day))).x);
+    // Text can stick out of its box.
+    const overflow = await content.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
 });
 
 const LONG_CARD = "Place with long text";

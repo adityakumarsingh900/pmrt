@@ -1,21 +1,31 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { Panel } from "@/components/ui/panel";
+import type { DayStay } from "@/core/stays";
 import type { Day } from "@/core/trip";
 import { dayParts, formatDay } from "@/lib/format-date";
 import { PlaceCard } from "./place-card";
+import { StayIndicator } from "./stay-indicator";
 
 type DayPanelProps = {
   day: Day;
   dayNumber: number;
   /** YYYY-MM-DD, absent when the trip has no start date. */
   date?: string;
+  stay: DayStay;
   /** Whether the trip's first place is on this day. Nothing leads to that place. */
   startsTrip: boolean;
 };
 
-export function DayPanel({ day, dayNumber, date, startsTrip }: DayPanelProps) {
+export function DayPanel({ day, dayNumber, date, stay, startsTrip }: DayPanelProps) {
   const headingId = useId();
+  const rowRef = useRef<HTMLDivElement>(null);
   const name = date ? formatDay(date) : `Day ${dayNumber}`;
+
+  function scrollToLastPlace() {
+    const row = rowRef.current;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row?.scrollTo({ left: row.scrollWidth, behavior: reducedMotion ? "instant" : "smooth" });
+  }
 
   return (
     <Panel as="section" aria-labelledby={headingId} className="flex flex-col md:flex-row">
@@ -28,9 +38,11 @@ export function DayPanel({ day, dayNumber, date, startsTrip }: DayPanelProps) {
             {name}
           </h2>
         )}
+        <StayIndicator dayId={day.id} stay={stay} onHotelAdded={scrollToLastPlace} />
       </div>
       {day.stops.length > 0 ? (
         <div
+          ref={rowRef}
           role="group"
           aria-label={`Places on ${name}`}
           // The cards have no controls, so the row takes focus to scroll by keyboard.
