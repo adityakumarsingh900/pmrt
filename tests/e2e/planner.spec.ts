@@ -268,7 +268,8 @@ test("moving with Tab to a card outside the view scrolls it into view", async ({
 
   await card("Goa Airport").focus();
   for (const name of ["Baga Beach", "Fort Aguada", "Sea View Hotel"]) {
-    // The first Tab goes to the button that adds a place between the cards.
+    // On the way are the card's delete button and the button that adds a place after it.
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await expect(card(name)).toBeFocused();
@@ -284,9 +285,9 @@ const backButton = (page: Page, day: string) =>
 const stayHereButton = (page: Page, day: string) =>
   dayPanel(page, day).getByRole("button", { name: "I'm staying here", exact: true });
 
-/** The buttons of the Stay Indicator, without the ones that add or edit a place. */
+/** The buttons of the Stay Indicator, without the ones that add, edit or delete a place. */
 const stayButtons = (within: Locator) =>
-  within.getByRole("button", { name: /^(?!Add a place|Edit )/ });
+  within.getByRole("button", { name: /^(?!Add a place|Edit |Delete )/ });
 
 /** The planned trip with other places on its first day. */
 const withFirstDay = (stops: Stop[]): TripDoc => ({

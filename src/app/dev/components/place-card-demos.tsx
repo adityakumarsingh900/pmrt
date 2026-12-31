@@ -42,7 +42,7 @@ export function PlaceCardDemos() {
     <div className="flex flex-wrap gap-4">
       {EXAMPLES.map(({ label, stop }) => (
         <div key={stop.id} role="group" aria-label={label}>
-          <PlaceCard stop={stop} onEdit={() => {}} />
+          <PlaceCard stop={stop} onEdit={() => {}} onDelete={() => {}} />
         </div>
       ))}
     </div>

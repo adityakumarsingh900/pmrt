@@ -11,12 +11,13 @@ import { formatDay } from "@/lib/format-date";
 import { useTripStore } from "@/store/use-trip-store";
 import { AddPlaceDialog } from "./add-place-dialog";
 import { addPlaceElementId, DayPanel } from "./day-panel";
+import { DeletePlaceDialog } from "./delete-place-dialog";
 import { EditPlaceDialog } from "./edit-place-dialog";
 import { stopElementId } from "./place-card";
 
 type PopUp =
   | { kind: "add"; position: StopPosition; dayName: string }
-  | { kind: "edit"; stopId: string };
+  | { kind: "edit" | "delete"; stopId: string };
 
 function focusAndShow(elementId: string) {
   const element = document.getElementById(elementId);
@@ -42,11 +43,12 @@ export function PlannerBoard() {
     return date ? formatDay(date) : `Day ${index + 1}`;
   };
 
-  const editedStopId = popUp?.kind === "edit" ? popUp.stopId : undefined;
-  const editedDayIndex = trip.days.findIndex((day) =>
-    day.stops.some((stop) => stop.id === editedStopId),
+  // The card that the edit pop-up or the delete confirmation is about.
+  const openStopId = popUp && popUp.kind !== "add" ? popUp.stopId : undefined;
+  const openDayIndex = trip.days.findIndex((day) =>
+    day.stops.some((stop) => stop.id === openStopId),
   );
-  const editedStop = trip.days[editedDayIndex]?.stops.find((stop) => stop.id === editedStopId);
+  const openStop = trip.days[openDayIndex]?.stops.find((stop) => stop.id === openStopId);
 
   function deletePlace(day: Day, stopId: string) {
     const nextStopId = focusAfterDelete(day.stops, stopId);
@@ -78,6 +80,7 @@ export function PlannerBoard() {
               })
             }
             onEdit={(stopId) => setPopUp({ kind: "edit", stopId })}
+            onDelete={(stopId) => setPopUp({ kind: "delete", stopId })}
           />
         );
       })}
@@ -90,12 +93,21 @@ export function PlannerBoard() {
           onAdded={(stopId) => focusAndShow(stopElementId(stopId))}
         />
       )}
-      {editedStop && (
+      {popUp?.kind === "edit" && openStop && (
         <EditPlaceDialog
-          stop={editedStop}
-          dayName={dayName(editedDayIndex)}
+          stop={openStop}
+          dayName={dayName(openDayIndex)}
           onClose={() => setPopUp(null)}
-          onDelete={() => deletePlace(trip.days[editedDayIndex], editedStop.id)}
+          onDelete={() => deletePlace(trip.days[openDayIndex], openStop.id)}
+        />
+      )}
+      {popUp?.kind === "delete" && openStop && (
+        <DeletePlaceDialog
+          open
+          label={openStop.label}
+          dayName={dayName(openDayIndex)}
+          onKeep={() => setPopUp(null)}
+          onDelete={() => deletePlace(trip.days[openDayIndex], openStop.id)}
         />
       )}
     </div>

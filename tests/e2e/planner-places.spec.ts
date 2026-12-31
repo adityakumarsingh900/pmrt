@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import type { TripDoc } from "../../src/core/trip";
 import { FAKE_DELAY_MS, FAKE_SLOW_DELAY_MS } from "../../src/providers/fake";
 import {
@@ -505,7 +505,7 @@ async function confirmation(page: Page, day: string, label: string) {
   return { dialog, keep, confirm: dialog.getByRole("button", { name: "Delete", exact: true }) };
 }
 
-type DeletePopUp = Awaited<ReturnType<typeof openDelete>>;
+type DeletePopUp = Awaited<ReturnType<typeof confirmation>>;
 
 for (const { which, label, left, focused } of [
   { which: "first", label: "Goa Airport", left: ["Baga Beach", "Fort Aguada", "Sea View Hotel"], focused: 0 },
@@ -583,14 +583,16 @@ test("deleting a day's hotel updates its stay, and a hotel added by the hint can
   await expect(day2.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
 });
 
-for (const { how, keepPlace } of [
+const KEEP_PLACE = [
   { how: "Keep place", keepPlace: ({ keep }: DeletePopUp) => keep.click() },
   { how: "Escape", keepPlace: ({ dialog }: DeletePopUp) => dialog.press("Escape") },
   {
     how: "the close button",
     keepPlace: ({ dialog }: DeletePopUp) => dialog.getByRole("button", { name: "Close" }).click(),
   },
-]) {
+];
+
+for (const { how, keepPlace } of KEEP_PLACE) {
   test(`keeping a place with ${how} changes nothing and keeps typed text`, async ({ page }) => {
     await openPlanner(page);
     const edit = await openEdit(page, DAY_2, "Spice Farm");
@@ -598,7 +600,7 @@ for (const { how, keepPlace } of [
     await edit.note.fill("Typed note");
     await edit.remove.click();
     // The saved name, not the typed one.
-    const popUp = { edit, ...(await confirmation(page, DAY_2, "Spice Farm")) };
+    const popUp = await confirmation(page, DAY_2, "Spice Farm");
     await keepPlace(popUp);
 
     await expect(popUp.dialog).toBeHidden();
@@ -606,6 +608,150 @@ for (const { how, keepPlace } of [
     await expect(edit.remove).toBeFocused();
     await expect(edit.name).toHaveValue("Changed");
     await expect(edit.note).toHaveValue("Typed note");
+    expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+  });
+}
+
+const deleteIcon = (page: Page, day: string, label: string) =>
+  dayPanel(page, day).getByRole("button", { name: `Delete ${label}`, exact: true });
+
+/** Playwright's own check counts a transparent element as visible. */
+async function expectShown(icon: Locator, shown: boolean) {
+  await expect
+    .poll(() => icon.evaluate((element) => element.checkVisibility({ opacityProperty: true })))
+    .toBe(shown);
+}
+
+async function openDeleteWithIcon(page: Page, day: string, label: string) {
+  // Until the card is hovered, clicks in its corner go to the card.
+  await dayPanel(page, day).getByRole("button", { name: `Edit ${label}`, exact: true }).hover();
+  const icon = deleteIcon(page, day, label);
+  await icon.click();
+  const popUp = await confirmation(page, day, label);
+  // Only the confirmation, without the edit pop-up under it.
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  return { icon, ...popUp };
+}
+
+// One with a photo and one without.
+for (const { day, label } of [
+  { day: DAY_1, label: "Goa Airport" },
+  { day: DAY_5, label: "Garden table" },
+]) {
+  test(`the delete icon of ${label} shows in its corner on hover and keyboard focus`, async ({
+    page,
+  }) => {
+    await openPlanner(page);
+    const icon = deleteIcon(page, day, label);
+    const card = dayPanel(page, day).getByRole("button", { name: `Edit ${label}`, exact: true });
+    await expectShown(icon, false);
+
+    await card.hover();
+    await expectShown(icon, true);
+    const [cardBox, iconBox] = [(await card.boundingBox())!, (await icon.boundingBox())!];
+    expect(iconBox.y - cardBox.y).toBe(6);
+    expect(cardBox.x + cardBox.width - (iconBox.x + iconBox.width)).toBe(6);
+    await icon.hover();
+    await expectShown(icon, true);
+    await page.mouse.move(0, 0);
+    await expectShown(icon, false);
+
+    await card.press("Shift"); // Focuses the card, as if with the keyboard.
+    await expectShown(icon, true);
+    await page.keyboard.press("Tab");
+    await expect(icon).toBeFocused();
+    await expectShown(icon, true);
+    await page.keyboard.press("Tab");
+    await expectShown(icon, false);
+  });
+}
+
+test("the rest of a card still opens the edit pop-up while its delete icon shows", async ({
+  page,
+}) => {
+  await openPlanner(page);
+  const card = dayPanel(page, DAY_2).getByRole("button", { name: "Edit Spice Farm" });
+  await card.hover();
+  await expectShown(deleteIcon(page, DAY_2, "Spice Farm"), true);
+  await card.click();
+  await expect(page.getByRole("dialog", { name: "Edit place" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+});
+
+test("on a touch screen, a tap where the hidden delete icon is opens the edit pop-up", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ ...devices["Pixel 7"] });
+  const page = await context.newPage();
+  await openPlanner(page);
+  const icon = deleteIcon(page, DAY_2, "Old Goa Church");
+  await icon.scrollIntoViewIfNeeded();
+  await expectShown(icon, false);
+  const box = (await icon.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole("dialog", { name: "Edit place" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await context.close();
+});
+
+for (const { which, label, left, focused } of [
+  { which: "first", label: "Old Goa Church", left: "Spice Farm", focused: "Edit Spice Farm" },
+  { which: "last", label: "Spice Farm", left: "Old Goa Church", focused: "Edit Old Goa Church" },
+]) {
+  test(`deleting a day's ${which} card with its icon is saved and moves focus`, async ({ page }) => {
+    await openPlanner(page);
+    const { confirm } = await openDeleteWithIcon(page, DAY_2, label);
+    expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+    await confirm.click();
+
+    const cards = dayPanel(page, DAY_2).getByRole("listitem");
+    await expect(cards).toHaveText([left]);
+    await expectFocusedCard(page, cards.first(), left);
+    await expect(cards.getByRole("button", { name: focused })).toBeFocused();
+
+    await page.reload();
+    await expect(cards).toHaveText([left]);
+    const days = PLANNED_TRIP.days.map((day) => ({
+      ...day,
+      stops: day.stops.filter((stop) => stop.label !== label),
+    }));
+    expect(await savedTrip(page)).toEqual({ ...PLANNED_TRIP, days });
+  });
+}
+
+test("cards can be deleted with their icons and only the keyboard, down to an empty day", async ({
+  page,
+}) => {
+  await openPlanner(page);
+  const day = dayPanel(page, DAY_2);
+  await day.getByRole("button", { name: "Edit Old Goa Church" }).focus();
+  for (const label of ["Old Goa Church", "Spice Farm"]) {
+    await expect(day.getByRole("button", { name: `Edit ${label}` })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(deleteIcon(page, DAY_2, label)).toBeFocused();
+    await page.keyboard.press("Enter");
+    const { confirm } = await confirmation(page, DAY_2, label);
+    await page.keyboard.press("Tab");
+    await expect(confirm).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  await expect(day.getByRole("listitem")).toHaveCount(0);
+  await expect(day.getByRole("button", { name: "Add a place", exact: true })).toBeFocused();
+  expect((await savedTrip(page)).days[1].stops).toEqual([]);
+});
+
+for (const { how, keepPlace } of KEEP_PLACE) {
+  test(`keeping a place with ${how} after its delete icon changes nothing`, async ({ page }) => {
+    await openPlanner(page);
+    const popUp = await openDeleteWithIcon(page, DAY_2, "Spice Farm");
+    await keepPlace(popUp);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(popUp.icon).toBeFocused();
+    await expect(dayPanel(page, DAY_2).getByRole("listitem")).toHaveText([
+      "Old Goa Church",
+      "Spice Farm",
+    ]);
     expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
   });
 }

@@ -25,9 +25,19 @@ type DayPanelProps = {
   /** Gets the position for the new place: 0 is before the first card. */
   onAdd: (index: number) => void;
   onEdit: (stopId: string) => void;
+  onDelete: (stopId: string) => void;
 };
 
-export function DayPanel({ day, name, date, stay, startsTrip, onAdd, onEdit }: DayPanelProps) {
+export function DayPanel({
+  day,
+  name,
+  date,
+  stay,
+  startsTrip,
+  onAdd,
+  onEdit,
+  onDelete,
+}: DayPanelProps) {
   const headingId = useId();
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -77,7 +87,11 @@ export function DayPanel({ day, name, date, stay, startsTrip, onAdd, onEdit }: D
                     onClick={() => onAdd(index)}
                   />
                 </TravelGap>
-                <PlaceCard stop={stop} onEdit={() => onEdit(stop.id)} />
+                <PlaceCard
+                  stop={stop}
+                  onEdit={() => onEdit(stop.id)}
+                  onDelete={() => onDelete(stop.id)}
+                />
               </li>
             ))}
           </ol>
