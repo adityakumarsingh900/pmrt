@@ -1,0 +1,302 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { TripDoc } from "../../src/core/trip";
+import { FAKE_DELAY_MS } from "../../src/providers/fake";
+import { collectErrors, PLANNED_TRIP, SAVED_TRIP, savedTrip, store } from "./helpers";
+
+let errors: string[];
+
+test.beforeEach(({ page }) => {
+  errors = collectErrors(page);
+});
+
+test.afterEach(() => {
+  expect(errors).toEqual([]);
+});
+
+const DAY_1 = "Saturday 16 January";
+const DAY_2 = "Sunday 17 January";
+const DAY_4 = "Tuesday 19 January"; // no places
+
+const AT_THE_END = "Add a place at the end";
+
+async function openPlanner(page: Page, trip: TripDoc = PLANNED_TRIP) {
+  await store(page, JSON.stringify(trip));
+  await page.goto("/planner");
+  await expect(page.getByRole("textbox", { name: "Trip name" })).toBeVisible();
+}
+
+const dayPanel = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+
+async function openAdd(page: Page, day: string, button: string) {
+  const opener = dayPanel(page, day).getByRole("button", { name: button, exact: true });
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: `Add a place to ${day}`, exact: true });
+  await expect(dialog).toBeVisible();
+  const search = dialog.getByRole("combobox", { name: "Search for a place" });
+  await expect(search).toBeFocused();
+  const find = (name: string) => dialog.getByRole("button", { name, exact: true });
+  return {
+    opener,
+    dialog,
+    search,
+    name: dialog.getByRole("textbox", { name: "Name" }),
+    note: dialog.getByRole("textbox", { name: "Note" }),
+    ownCard: find("Add your own card"),
+    back: find("Back to search"),
+    addPlace: find("Add place"),
+    addCard: find("Add card"),
+    async pick(place: string) {
+      await search.fill(place);
+      await dialog.getByRole("option", { name: place }).first().click();
+    },
+  };
+}
+
+type AddPopUp = Awaited<ReturnType<typeof openAdd>>;
+
+async function expectFocusedCard(page: Page, card: Locator, text: string) {
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(":focus")).toHaveText(text);
+  await expect(card.locator(":focus")).toHaveCount(1);
+  await expect(card.locator(":focus")).toBeInViewport({ ratio: 1 });
+}
+
+for (const { where, day, button, index, before } of [
+  { where: "at the start", day: DAY_2, button: "Add a place before Old Goa Church", index: 0, before: ["Old Goa Church", "Spice Farm"] },
+  { where: "in the middle", day: DAY_2, button: "Add a place before Spice Farm", index: 1, before: ["Old Goa Church", "Spice Farm"] },
+  { where: "at the end", day: DAY_2, button: AT_THE_END, index: 2, before: ["Old Goa Church", "Spice Farm"] },
+  { where: "on an empty day", day: DAY_4, button: "Add a place", index: 0, before: [] },
+]) {
+  test(`a place added ${where} lands there and gets focus`, async ({ page }) => {
+    await openPlanner(page);
+    const popUp = await openAdd(page, day, button);
+    await popUp.pick("Hampi");
+    await expect(popUp.name).toBeFocused();
+    await expect(popUp.name).toHaveValue("Hampi");
+    await popUp.addPlace.click();
+
+    const cards = dayPanel(page, day).getByRole("listitem");
+    const expected = before.toSpliced(index, 0, "Hampi");
+    await expect(cards).toHaveText(expected);
+    await expectFocusedCard(page, cards.nth(index), "Hampi");
+
+    await page.reload();
+    await expect(cards).toHaveText(expected);
+    const saved = (await savedTrip(page)).days.find((_, i) => i === (day === DAY_2 ? 1 : 3));
+    const { id, ...stop } = saved!.stops[index];
+    expect(id).toBeTruthy();
+    // Not a hotel, so `isLodging` is left out.
+    expect(stop).toEqual({ placeId: "fake-hampi", label: "Hampi" });
+  });
+}
+
+test("a trip's first place can be added with only the keyboard, with its own name and note", async ({
+  page,
+}) => {
+  await openPlanner(page, SAVED_TRIP);
+  const opener = dayPanel(page, DAY_1).getByRole("button", { name: "Add a place", exact: true });
+  await opener.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Search for a place" })).toBeFocused();
+  await page.keyboard.type("baga beach");
+  await expect(page.getByRole("option", { name: "Baga Beach" })).toBeVisible();
+  await page.keyboard.press("Enter");
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toBeFocused();
+  await expect(dialog.getByText("Baga, Goa, India")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Add place" })).not.toHaveAttribute("aria-busy");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" at dusk");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Bring towels");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+
+  const cards = dayPanel(page, DAY_1).getByRole("listitem");
+  await expect(cards).toHaveText(["Baga Beach at duskBring towels"]);
+  await expectFocusedCard(page, cards.first(), "Baga Beach at duskBring towels");
+});
+
+test("the new card is scrolled into view in a long row", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  await openPlanner(page);
+  const popUp = await openAdd(page, DAY_1, AT_THE_END);
+  await popUp.pick("Hampi");
+  await popUp.addPlace.click();
+  const cards = dayPanel(page, DAY_1).getByRole("listitem");
+  await expect(cards).toHaveCount(5);
+  await expectFocusedCard(page, cards.last(), "Hampi");
+});
+
+test("a hotel added last becomes that night's stay", async ({ page }) => {
+  await openPlanner(page);
+  await expect(dayPanel(page, DAY_2)).toContainText("Where are you staying?");
+  const popUp = await openAdd(page, DAY_2, AT_THE_END);
+  await popUp.pick("Palm Hostel");
+  await popUp.addPlace.click();
+  await expect(dayPanel(page, DAY_2)).toContainText("Staying at Palm Hostel");
+  expect((await savedTrip(page)).days[1].stops[2]).toMatchObject({ isLodging: true });
+});
+
+test("the same place can be added twice", async ({ page }) => {
+  await openPlanner(page);
+  const popUp = await openAdd(page, DAY_2, AT_THE_END);
+  await popUp.pick("Spice Farm");
+  await popUp.addPlace.click();
+  await expect(dayPanel(page, DAY_2).getByRole("listitem")).toHaveText([
+    "Old Goa Church",
+    "Spice Farm",
+    "Spice Farm",
+  ]);
+});
+
+const STEPS: { step: string; go: (popUp: AddPopUp) => Promise<void> }[] = [
+  {
+    step: "search",
+    go: async ({ search }) => {
+      await search.fill("ha");
+    },
+  },
+  {
+    step: "preview",
+    go: async ({ pick, name }) => {
+      await pick("Hampi");
+      await name.fill("Changed");
+    },
+  },
+  {
+    step: "custom card",
+    go: async ({ ownCard, name }) => {
+      await ownCard.click();
+      await name.fill("Changed");
+    },
+  },
+];
+
+for (const { step, go } of STEPS) {
+  for (const { how, close } of [
+    { how: "Escape", close: ({ dialog }: AddPopUp) => dialog.press("Escape") },
+    {
+      how: "the close button",
+      close: ({ dialog }: AddPopUp) => dialog.getByRole("button", { name: "Close" }).click(),
+    },
+    // Only the search step has Cancel.
+    ...(step === "search"
+      ? [
+          {
+            how: "Cancel",
+            close: ({ dialog }: AddPopUp) => dialog.getByRole("button", { name: "Cancel" }).click(),
+          },
+        ]
+      : []),
+  ]) {
+    test(`leaving the ${step} step with ${how} changes nothing`, async ({ page }) => {
+      await openPlanner(page);
+      const popUp = await openAdd(page, DAY_2, "Add a place before Spice Farm");
+      await go(popUp);
+      await close(popUp);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(popUp.opener).toBeFocused();
+      expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+    });
+  }
+}
+
+for (const { text, message } of [
+  { text: "fail", message: "Search isn't working right now." },
+  { text: "Grandma's house", message: "No places found" },
+]) {
+  test(`searching for "${text}" still allows a custom card`, async ({ page }) => {
+    await openPlanner(page);
+    const popUp = await openAdd(page, DAY_2, AT_THE_END);
+    await popUp.search.fill(` ${text} `);
+    await expect(popUp.dialog.getByText(message)).toBeVisible();
+    await popUp.ownCard.click();
+    await expect(popUp.name).toBeFocused();
+    await expect(popUp.name).toHaveValue(text);
+    await popUp.addCard.click();
+
+    const cards = dayPanel(page, DAY_2).getByRole("listitem");
+    await expect(cards).toHaveText(["Old Goa Church", "Spice Farm", text]);
+    await expectFocusedCard(page, cards.last(), text);
+    const { id, ...stop } = (await savedTrip(page)).days[1].stops[2];
+    expect(id).toBeTruthy();
+    expect(stop).toEqual({ label: text });
+  });
+}
+
+test("going back to the search keeps its text and moves focus there", async ({ page }) => {
+  await openPlanner(page);
+  const popUp = await openAdd(page, DAY_2, AT_THE_END);
+  await popUp.search.fill("My garden");
+  await popUp.ownCard.click();
+  await popUp.back.click();
+  await expect(popUp.search).toBeFocused();
+  await expect(popUp.search).toHaveValue("My garden");
+
+  await popUp.pick("Hampi");
+  await popUp.back.click();
+  await expect(popUp.search).toBeFocused();
+  await expect(popUp.search).toHaveValue("Hampi");
+  await popUp.ownCard.click();
+  await expect(popUp.name).toHaveValue("Hampi");
+});
+
+test("a place waits for its details, also with Enter, and an earlier pick does not end the wait", async ({
+  page,
+}) => {
+  await openPlanner(page);
+  const popUp = await openAdd(page, DAY_2, AT_THE_END);
+  // Holds back the page's timers, and with them the details.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+
+  async function pickPaused(place: string) {
+    await popUp.search.fill(place);
+    await page.clock.runFor(2 * FAKE_DELAY_MS + 100);
+    await popUp.dialog.getByRole("option", { name: place }).click();
+    await expect(popUp.addPlace).toHaveAttribute("aria-busy", "true");
+  }
+
+  await pickPaused("Palm Hostel");
+  await popUp.back.click();
+  await pickPaused("Slow Lighthouse");
+  // The hostel's details have arrived by now, and the lighthouse's have not.
+  await page.clock.runFor(FAKE_DELAY_MS + 100);
+  await expect(popUp.addPlace).toHaveAttribute("aria-busy", "true");
+  await popUp.name.press("Enter");
+  await expect(popUp.dialog).toBeVisible();
+  expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+
+  await page.clock.runFor(3000);
+  await expect(popUp.addPlace).not.toHaveAttribute("aria-busy");
+  await popUp.name.press("Enter");
+  await expect(dayPanel(page, DAY_2).getByRole("listitem").last()).toHaveText("Slow Lighthouse");
+  expect((await savedTrip(page)).days[1].stops[2]).not.toHaveProperty("isLodging");
+});
+
+test("a place whose details fail can still be added", async ({ page }) => {
+  await openPlanner(page);
+  const popUp = await openAdd(page, DAY_2, AT_THE_END);
+  await popUp.pick("Broken Bridge");
+  await popUp.addPlace.click();
+  await expect(dayPanel(page, DAY_2).getByRole("listitem").last()).toHaveText("Broken Bridge");
+});
+
+test("an open pop-up is gone after leaving the page and coming back", async ({ page }) => {
+  await openPlanner(page);
+  const views = page.getByRole("navigation", { name: "View" });
+  await views.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await views.getByRole("link", { name: "Planner" }).click();
+  await expect(page).toHaveURL("/planner");
+
+  await openAdd(page, DAY_2, AT_THE_END);
+  await page.goBack();
+  await expect(page).toHaveURL("/dashboard");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL("/planner");
+  await expect(dayPanel(page, DAY_2)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
