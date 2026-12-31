@@ -17,8 +17,6 @@ type PlaceSearchProps = {
   error?: string;
   /** Instead of `error`: the id of an error shown somewhere else on the page. */
   errorId?: string;
-  /** `bar` has no border, for the Home search bar. */
-  variant?: "field" | "bar";
   inputRef?: Ref<HTMLInputElement>;
   onSelect: (place: PlaceSuggestion) => void;
 };
@@ -31,7 +29,6 @@ export function PlaceSearch({
   nearPlaceId,
   error,
   errorId,
-  variant = "field",
   inputRef,
   onSelect,
 }: PlaceSearchProps) {
@@ -111,7 +108,6 @@ export function PlaceSearch({
         error={error}
         aria-describedby={errorId}
         aria-invalid={errorId ? true : undefined}
-        bare={variant === "bar"}
         value={text}
         onChange={(event) => {
           setText(event.target.value);

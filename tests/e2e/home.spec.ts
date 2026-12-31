@@ -204,6 +204,28 @@ test("each wrong field shows an error and gets focus", async ({ page }) => {
   await expect(page.getByRole("listitem")).toHaveText(["Tuesday 29 December"]);
 });
 
+test("every field is white with a border that turns red when wrong", async ({ page }) => {
+  const { form, search, date, days, submit, card } = await openHome(page);
+  const white = "rgb(255, 255, 255)";
+  const line = "rgb(63, 86, 106)";
+  for (const field of [search, date, days]) {
+    await expect(field).toHaveCSS("background-color", white);
+    await expect(field).toHaveCSS("border-color", line);
+  }
+
+  await forceDate(date, "2026-12-28");
+  await days.fill("31");
+  await submit.click();
+  for (const field of [search, date, days]) {
+    await expect(field).toHaveCSS("border-color", "rgb(179, 38, 30)");
+  }
+
+  await card("Goa").click();
+  const chosen = form.getByRole("button", { name: "Change destination" }).locator("..");
+  await expect(chosen).toHaveCSS("background-color", white);
+  await expect(chosen).toHaveCSS("border-color", line);
+});
+
 test("a date that passed while the page was open is refused", async ({ page }) => {
   const { form, date, submit, card } = await openHome(page);
   await card("Goa").click();

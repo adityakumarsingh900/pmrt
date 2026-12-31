@@ -32,7 +32,6 @@ function PanelDemo() {
         }}
       >
         <PlaceSearch
-          variant="bar"
           label="Where are you going?"
           placeholder="Search for a city or region"
           provider={fakePlaceProvider}

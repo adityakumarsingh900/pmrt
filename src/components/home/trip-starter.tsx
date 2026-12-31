@@ -162,7 +162,7 @@ export function TripStarter() {
         )}
       </div>
       {savedTrip && <SavedTripPanel trip={savedTrip} title={savedTitle} />}
-      <Panel className="p-2.5">
+      <Panel className="p-4">
         {/* `noValidate`, because the browser's own messages would replace the ones below. */}
         <form
           ref={formRef}
@@ -171,8 +171,8 @@ export function TripStarter() {
           onSubmit={handleSubmit}
           className="scroll-my-6"
         >
-          <div className="lg:flex lg:items-center">
-            <div className="border-b border-line px-2.5 py-2 lg:min-w-0 lg:flex-1 lg:border-r lg:border-b-0 lg:pr-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
+            <div className="lg:min-w-0 lg:flex-1">
               <DestinationField
                 value={destination}
                 onChange={(place) => edit({ destination: place })}
@@ -180,7 +180,7 @@ export function TripStarter() {
                 inputRef={destinationRef}
               />
             </div>
-            <div className="border-b border-line px-2.5 py-2 lg:w-[250px] lg:border-r lg:border-b-0 lg:px-4">
+            <div className="lg:w-[230px]">
               <DateField
                 value={startDate}
                 min={today ?? undefined}
@@ -189,7 +189,7 @@ export function TripStarter() {
                 inputRef={startDateRef}
               />
             </div>
-            <div className="px-2.5 py-2 lg:w-[200px] lg:px-4">
+            <div className="lg:w-[168px]">
               <DayCountField
                 value={dayText}
                 onChange={(text) => edit({ dayText: text })}
@@ -202,13 +202,13 @@ export function TripStarter() {
               type="submit"
               variant={savedTrip ? "secondary" : "primary"}
               loading={creating}
-              className="mt-2 w-full lg:mt-0 lg:w-auto lg:shrink-0"
+              className="mt-1 w-full lg:mt-0 lg:h-11 lg:w-auto lg:shrink-0"
             >
               Start planning
             </Button>
           </div>
 
-          <div className="mt-2.5 border-t border-line px-2.5 pt-2.5 pb-1 text-14 lg:flex lg:justify-between lg:gap-6">
+          <div className="mt-4 border-t border-line pt-3 text-14 lg:flex lg:justify-between lg:gap-6">
             <div className="lg:flex lg:flex-wrap lg:gap-x-4">
               {/* With no range to show, an empty line keeps the height, unless an error takes its place. */}
               <p

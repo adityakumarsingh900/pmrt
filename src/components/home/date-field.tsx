@@ -31,12 +31,11 @@ export function DateField({ value, min, onChange, errorId, inputRef }: DateField
   }
 
   return (
-    <div className="flex items-end gap-3">
+    <div className="flex items-end gap-1">
       <TextField
         ref={inputRef}
         type="date"
         label="Start date (optional)"
-        bare
         className="flex-1"
         value={value ?? ""}
         min={min}

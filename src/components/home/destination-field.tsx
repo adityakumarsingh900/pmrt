@@ -27,7 +27,8 @@ export function DestinationField({ value, onChange, errorId, inputRef }: Destina
   return (
     <div ref={fieldRef}>
       {value ? (
-        <div className="flex items-center gap-3">
+        // 4 px taller than a labelled field. The margin takes that back, so the form keeps its height.
+        <div className="-mt-1 flex items-center gap-3 rounded-button border border-field-line bg-card p-0.75">
           <PlaceThumbnail key={value.placeId} placeId={value.placeId} provider={fakePlaceProvider} />
           <div className="min-w-0 flex-1 wrap-anywhere">
             <p className="text-16 font-semibold">{value.label}</p>
@@ -36,7 +37,7 @@ export function DestinationField({ value, onChange, errorId, inputRef }: Destina
           <Button
             variant="ghost"
             aria-label="Change destination"
-            className="shrink-0"
+            className="mr-1 shrink-0"
             onClick={() => changeAndFocus(null)}
           >
             Change
@@ -44,7 +45,6 @@ export function DestinationField({ value, onChange, errorId, inputRef }: Destina
         </div>
       ) : (
         <PlaceSearch
-          variant="bar"
           label="Where are you going?"
           placeholder="Search for a city or region"
           provider={fakePlaceProvider}

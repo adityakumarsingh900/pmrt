@@ -14,7 +14,8 @@ type DayCountFieldProps = {
   inputRef: Ref<HTMLInputElement>;
 };
 
-const BUTTON = "absolute bottom-0 pointer-fine:bottom-1";
+// Inside the field's border, which also shows errors.
+const BUTTON = "absolute bottom-0.5 pointer-fine:bottom-1";
 
 export function DayCountField({ value, onChange, errorId, inputRef }: DayCountFieldProps) {
   const count = Number(value);
@@ -30,8 +31,8 @@ export function DayCountField({ value, onChange, errorId, inputRef }: DayCountFi
       <TextField
         ref={inputRef}
         label="Number of days"
-        bare
-        className="[&_input]:text-center"
+        // Taller for touch, to fit the 44 px buttons inside the border.
+        className="[&_input]:min-h-12 [&_input]:text-center pointer-fine:[&_input]:min-h-11"
         inputMode="numeric"
         autoComplete="off"
         value={value}
@@ -42,7 +43,7 @@ export function DayCountField({ value, onChange, errorId, inputRef }: DayCountFi
       {/* Laid over both ends of the input, which keeps its text in the middle. */}
       <IconButton
         label="One day less"
-        className={`${BUTTON} left-0`}
+        className={`${BUTTON} left-0.5 pointer-fine:left-1`}
         disabled={count === 1}
         onClick={() => step(-1)}
       >
@@ -50,7 +51,7 @@ export function DayCountField({ value, onChange, errorId, inputRef }: DayCountFi
       </IconButton>
       <IconButton
         label="One day more"
-        className={`${BUTTON} right-0`}
+        className={`${BUTTON} right-0.5 pointer-fine:right-1`}
         disabled={count === MAX_DAYS}
         onClick={() => step(1)}
       >
