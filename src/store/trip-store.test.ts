@@ -216,6 +216,63 @@ describe("edits and undo", () => {
   });
 });
 
+describe("customTravelRemoved", () => {
+  /** The saved trip after a move that removed its custom commute. */
+  function openTripWithTravelRemoved() {
+    const store = openSavedTrip();
+    store.getState().moveStop("beach", { dayId: "day-2", index: 1 });
+    expect(store.getState().customTravelRemoved).toBe(true);
+    return store;
+  }
+
+  test.each<[string, (state: TripState) => void, boolean]>([
+    ["moveStop that breaks a custom pair", (state) => state.moveStop("beach", { dayId: "day-2", index: 1 }), true],
+    ["moveStopUp that breaks a custom pair", (state) => state.moveStopUp("hotel"), true],
+    ["moveStopDown that breaks a custom pair", (state) => state.moveStopDown("beach"), true],
+    ["a move that breaks no custom pair", (state) => state.moveStop("market", { dayId: "day-2", index: 0 }), false],
+    ["deleting a stop of a custom pair", (state) => state.deleteStop("beach"), false],
+  ])("after %s", (_name, edit, expected) => {
+    const store = openSavedTrip();
+    expect(store.getState().customTravelRemoved).toBe(false);
+    edit(store.getState());
+    expect(store.getState().past).toHaveLength(1);
+    expect(store.getState().customTravelRemoved).toBe(expected);
+  });
+
+  test.each<[string, (state: TripState) => void]>([
+    ["a later edit", (state) => state.renameTrip("Beach week")],
+    ["a later move that breaks nothing", (state) => state.moveStop("market", { dayId: "day-2", index: 0 })],
+    ["creating a trip", (state) => state.createTrip(newTrip)],
+  ])("%s clears it", (_name, action) => {
+    const store = openTripWithTravelRemoved();
+    action(store.getState());
+    expect(store.getState().customTravelRemoved).toBe(false);
+  });
+
+  test("undo clears it and restores the commute", () => {
+    const store = openTripWithTravelRemoved();
+    store.getState().undo();
+    expect(store.getState()).toMatchObject({ trip: savedTrip, customTravelRemoved: false });
+  });
+
+  test("a move to the same position keeps it", () => {
+    const store = openTripWithTravelRemoved();
+    store.getState().moveStop("beach", { dayId: "day-2", index: 1 });
+    expect(store.getState().customTravelRemoved).toBe(true);
+  });
+
+  test("dismissing clears it without saving or changing the trip or history", () => {
+    const store = openTripWithTravelRemoved();
+    const { trip, past } = store.getState();
+    saved.clear();
+    store.getState().dismissCustomTravelRemoved();
+    expect(store.getState().customTravelRemoved).toBe(false);
+    expect(store.getState().trip).toBe(trip);
+    expect(store.getState().past).toBe(past);
+    expect(saved.size).toBe(0);
+  });
+});
+
 test("addStop returns the id of the stop now at that position", () => {
   const store = openSavedTrip();
   const stopId = store.getState().addStop({ dayId: "day-1", index: 1 }, { label: "Cafe" });
