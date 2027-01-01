@@ -5,6 +5,7 @@ import * as stops from "@/core/edit-stops";
 import type { StopDetails, StopPosition } from "@/core/edit-stops";
 import { routeKey, tripLegs, type Route, type RouteRequest, type RouteResults } from "@/core/legs";
 import { renameTrip } from "@/core/rename-trip";
+import { setStartDate } from "@/core/start-date";
 import { addPreviousHotel } from "@/core/stays";
 import type { Commute, NewTrip, TripDoc } from "@/core/trip";
 import { changeTripLength, type TripLengthResult } from "@/core/trip-length";
@@ -41,8 +42,11 @@ export type TripState = {
   confirmStay(stopId: string): void;
   addPreviousHotel(dayId: string): void;
   setCommute(fromStopId: string, toStopId: string, commute: Commute | undefined): void;
-  /** When the result is not `ok`, nothing changed. Ask the user, then call again with `moveStops: true`. */
-  changeTripLength(dayCount: number, options?: { moveStops?: boolean }): TripLengthResult;
+  /** Sets both as one undo step. When the result is not `ok`, nothing changed. Ask the user, then call again with `moveStops: true`. */
+  changeTripDates(
+    dates: { startDate: string | undefined; dayCount: number },
+    options?: { moveStops?: boolean },
+  ): TripLengthResult;
 };
 
 type Dependencies = { storage: TripStorage; routeProvider: RouteProvider; createId: () => string };
@@ -139,10 +143,12 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
       addPreviousHotel: (dayId) => commit((trip) => addPreviousHotel(trip, dayId, createId)),
       setCommute: (fromStopId, toStopId, commute) =>
         commit((trip) => setCommute(trip, fromStopId, toStopId, commute)),
-      changeTripLength(dayCount, options) {
+      changeTripDates({ startDate, dayCount }, options) {
         const result = changeTripLength(openTrip(), dayCount, createId, options);
-        if (result.ok) commit(() => result.trip);
-        return result;
+        if (!result.ok) return result;
+        const trip = setStartDate(result.trip, startDate);
+        commit(() => trip);
+        return { ok: true, trip };
       },
     };
   });

@@ -6,6 +6,7 @@ export const MAX_DAYS = 30;
 const idSchema = z.string().regex(/^[^:]+$/);
 const labelSchema = z.string().trim().min(1);
 export const dayCountSchema = z.number().int().min(1).max(MAX_DAYS);
+export const startDateSchema = z.iso.date(); // past dates are allowed, so a saved trip still opens later
 
 const destinationSchema = z.strictObject({
   placeId: z.string().min(1),
@@ -44,7 +45,7 @@ export const tripDocSchema = z.strictObject({
   version: z.literal(1),
   title: z.string(), // may be empty, so clearing it while renaming does not block autosave
   destination: destinationSchema,
-  startDate: z.iso.date().optional(), // absent when the user left it empty
+  startDate: startDateSchema.optional(), // absent when the user left it empty
   days: z
     .array(daySchema)
     .min(1)
@@ -58,7 +59,7 @@ export const tripDocSchema = z.strictObject({
 
 export const newTripSchema = z.strictObject({
   destination: destinationSchema,
-  startDate: z.iso.date().optional(),
+  startDate: startDateSchema.optional(),
   dayCount: dayCountSchema,
 });
 

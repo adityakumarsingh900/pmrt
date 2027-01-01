@@ -150,10 +150,28 @@ describe("edits and undo", () => {
       { mode: "TRANSIT" },
     ],
     [
-      "changeTripLength",
-      (state) => state.changeTripLength(4),
-      (trip) => trip.days.map((day) => day.id),
-      ["day-1", "day-2", "day-3", "new-1"],
+      "changeTripDates with only a new length",
+      (state) => state.changeTripDates({ startDate: "2027-01-10", dayCount: 4 }),
+      (trip) => [trip.startDate, trip.days.map((day) => day.id)],
+      ["2027-01-10", ["day-1", "day-2", "day-3", "new-1"]],
+    ],
+    [
+      "changeTripDates with only a new date",
+      (state) => state.changeTripDates({ startDate: "2027-02-01", dayCount: 3 }),
+      (trip) => [trip.startDate, trip.days],
+      ["2027-02-01", savedTrip.days],
+    ],
+    [
+      "changeTripDates with a new date and length",
+      (state) => state.changeTripDates({ startDate: "2027-02-01", dayCount: 4 }),
+      (trip) => [trip.startDate, trip.days.length],
+      ["2027-02-01", 4],
+    ],
+    [
+      "changeTripDates clearing the date",
+      (state) => state.changeTripDates({ startDate: undefined, dayCount: 3 }),
+      (trip) => ["startDate" in trip, trip.days],
+      [false, savedTrip.days],
     ],
   ];
 
@@ -185,7 +203,10 @@ describe("edits and undo", () => {
     ["saving the same details", (state) => state.updateStop("fort", { placeId: "place-fort", label: "Fort" })],
     ["moving to the same position", (state) => state.moveStop("beach", { dayId: "day-1", index: 0 })],
     ["setting the same commute", (state) => state.setCommute("beach", "hotel", { mode: "WALK" })],
-    ["keeping the same length", (state) => state.changeTripLength(3)],
+    [
+      "keeping the same date and length",
+      (state) => state.changeTripDates({ startDate: "2027-01-10", dayCount: 3 }),
+    ],
     ["undo without history", (state) => state.undo()],
   ])("%s does nothing", (_name, action) => {
     const store = openSavedTrip();
@@ -279,16 +300,20 @@ test("addStop returns the id of the stop now at that position", () => {
   expect(store.getState().trip?.days[0].stops[1]).toEqual({ id: stopId, label: "Cafe" });
 });
 
-test("shortening asks before moving stops, and one undo restores the trip", () => {
+test("shortening asks before moving stops or changing the date, and one undo restores both", () => {
   const store = openSavedTrip();
   const before = store.getState();
-  expect(before.changeTripLength(1)).toEqual({
+  const dates = { startDate: "2027-02-01", dayCount: 1 };
+  expect(before.changeTripDates(dates)).toEqual({
     ok: false,
     stopsToMove: [savedTrip.days[1].stops[0], savedTrip.days[2].stops[0]],
   });
   expect(store.getState()).toBe(before);
 
-  expect(before.changeTripLength(1, { moveStops: true }).ok).toBe(true);
+  const result = before.changeTripDates(dates, { moveStops: true });
+  expect(result).toEqual({ ok: true, trip: store.getState().trip });
+  expect(store.getState().past).toHaveLength(1);
+  expect(store.getState().trip?.startDate).toBe("2027-02-01");
   expect(store.getState().trip?.days.map((day) => day.stops.map((stop) => stop.id))).toEqual([
     ["beach", "hotel", "fort", "market"],
   ]);
@@ -297,18 +322,39 @@ test("shortening asks before moving stops, and one undo restores the trip", () =
   expect(store.getState()).toMatchObject({ trip: savedTrip, past: [] });
 });
 
+test("moving places to the new last day keeps custom commutes", () => {
+  const store = openSavedTrip();
+  store.getState().setCommute("hotel", "fort", { mode: "TRANSIT" });
+  store.getState().setCommute("fort", "market", { mode: "DRIVE", customLabel: "Taxi" });
+  const commutes = store.getState().trip?.commutes;
+
+  store.getState().changeTripDates({ startDate: "2027-01-10", dayCount: 1 }, { moveStops: true });
+  expect(Object.keys(commutes ?? {})).toHaveLength(3);
+  expect(store.getState().trip?.commutes).toEqual(commutes);
+  expect(store.getState().customTravelRemoved).toBe(false);
+});
+
+test("a new store loads the changed date", () => {
+  openSavedTrip().getState().changeTripDates({ startDate: "2027-02-01", dayCount: 3 });
+
+  const reloaded = newStore();
+  reloaded.getState().load();
+  expect(reloaded.getState().trip).toEqual({ ...savedTrip, startDate: "2027-02-01" });
+});
+
 describe("edits that are refused", () => {
   test("throw when no trip is open", () => {
     const state = newStore().getState();
     expect(() => state.renameTrip("Beach week")).toThrow("No trip is open");
-    expect(() => state.changeTripLength(2)).toThrow("No trip is open");
+    expect(() => state.changeTripDates({ startDate: undefined, dayCount: 2 })).toThrow("No trip is open");
   });
 
   test.each<[string, (state: TripState) => void, string | typeof ZodError | typeof RangeError]>([
     ["a blank label", (state) => state.addStop({ dayId: "day-1", index: 0 }, { label: " " }), ZodError],
     ["an invalid position", (state) => state.moveStop("beach", { dayId: "day-2", index: 9 }), RangeError],
     ["an unknown stop", (state) => state.deleteStop("missing"), "Unknown stop: missing"],
-    ["an invalid length", (state) => state.changeTripLength(0), ZodError],
+    ["an invalid length", (state) => state.changeTripDates({ startDate: "2027-02-01", dayCount: 0 }), ZodError],
+    ["an invalid date", (state) => state.changeTripDates({ startDate: "2027-02-30", dayCount: 4 }), ZodError],
   ])("leave the trip and history unchanged for %s", (_name, edit, error) => {
     const store = openSavedTrip();
     store.getState().renameTrip("Beach week");
@@ -407,6 +453,17 @@ describe("routes", () => {
     store.getState().undo();
     expect(provider.requests()).toEqual([]);
     expect(Object.keys(store.getState().routes)).toHaveLength(5);
+  });
+
+  test("a date change requests nothing", async () => {
+    const provider = manualRoutes();
+    const store = openSavedTrip(provider);
+    await provider.settle();
+    provider.getRoute.mockClear();
+
+    store.getState().changeTripDates({ startDate: "2027-02-01", dayCount: 3 });
+    expect(store.getState().trip?.startDate).toBe("2027-02-01");
+    expect(provider.requests()).toEqual([]);
   });
 
   test("legs with the same places and mode share one request", () => {

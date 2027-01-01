@@ -3,18 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { DateField } from "@/components/trip-fields/date-field";
+import { DayCountField } from "@/components/trip-fields/day-count-field";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import type { Destination } from "@/content/destinations";
 import { addDays, isPastDate } from "@/core/dates";
-import { dayCountSchema, MAX_DAYS, type NewTrip } from "@/core/trip";
+import type { NewTrip } from "@/core/trip";
 import { tripTitle } from "@/core/trip-title";
 import { formatTripRange } from "@/lib/format-date";
+import { DAY_COUNT_ERROR, parseDayCount, START_DATE_ERROR } from "@/lib/trip-fields";
 import { localToday, useToday } from "@/lib/use-today";
 import type { PlaceSuggestion } from "@/providers/types";
 import { useLoadTrip, useTripStore } from "@/store/use-trip-store";
-import { DateField } from "./date-field";
-import { DayCountField } from "./day-count-field";
 import { DestinationCards } from "./destination-cards";
 import { DestinationField } from "./destination-field";
 import { ReplaceTripDialog } from "./replace-trip-dialog";
@@ -35,13 +36,9 @@ type FieldName = (typeof FIELD_NAMES)[number];
 
 const ERRORS: Record<FieldName, string> = {
   destination: "Choose a place from the list.",
-  startDate: "Choose today or a later date.",
-  dayText: `Enter 1 to ${MAX_DAYS} days.`,
+  startDate: START_DATE_ERROR,
+  dayText: DAY_COUNT_ERROR,
 };
-
-function parseDayCount(text: string): number | undefined {
-  return text.trim() === "" ? undefined : dayCountSchema.safeParse(Number(text)).data;
-}
 
 function findWrongFields({ destination, startDate, dayText }: Fields, today: string): FieldName[] {
   const wrong = {
