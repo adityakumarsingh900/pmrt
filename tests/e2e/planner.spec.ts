@@ -254,7 +254,7 @@ test("a long row scrolls sideways, and the date and the page stay in place", asy
 test("the first places of the days line up", async ({ page }) => {
   await openPlanner(page, PLANNED_TRIP);
   const [first, second, third] = await Promise.all(
-    PLANNED_DAYS.slice(0, 3).map(({ date }) => boxOf(row(page, date).locator(".bg-card").first())),
+    PLANNED_DAYS.slice(0, 3).map(({ date }) => boxOf(row(page, date).locator(".w-stop-card").first())),
   );
   expect(second.x).toBe(first.x);
   expect(third.x).toBe(first.x);

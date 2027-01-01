@@ -94,7 +94,11 @@ export function DayPanel({
               return (
                 <li key={stop.id} className="flex shrink-0 items-center">
                   {leg ? (
-                    <Connector leg={leg} onEdit={() => onEditTravel(leg)}>
+                    <Connector
+                      leg={leg}
+                      onEdit={() => onEditTravel(leg)}
+                      onAdd={() => onAdd(index)}
+                    >
                       {addButton}
                     </Connector>
                   ) : (

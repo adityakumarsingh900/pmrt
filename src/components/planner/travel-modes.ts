@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { BikeIcon, CarIcon, TransitIcon, WalkIcon } from "@/components/ui/icons";
+import type { Leg, LegTime } from "@/core/legs";
 import type { Commute } from "@/core/trip";
 
 type TravelMode = { mode: Commute["mode"]; label: string; Icon: ComponentType };
@@ -11,3 +12,10 @@ export const TRAVEL_MODES: TravelMode[] = [
   { mode: "WALK", label: "Walk", Icon: WalkIcon },
   { mode: "BICYCLE", label: "Bike", Icon: BikeIcon },
 ];
+
+/** Absent when the time does not come from a route. A duration that the user typed has no mode. */
+export function routeMode(leg: Leg, time: LegTime): TravelMode | undefined {
+  const usesRoute =
+    time.kind === "loading" || (time.kind === "known" && time.meters !== undefined);
+  return usesRoute ? TRAVEL_MODES.find(({ mode }) => mode === leg.mode) : undefined;
+}
