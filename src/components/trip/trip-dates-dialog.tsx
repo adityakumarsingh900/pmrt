@@ -7,11 +7,12 @@ import { DayCountField } from "@/components/trip-fields/day-count-field";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { addDays, isPastDate } from "@/core/dates";
-import type { TripDoc } from "@/core/trip";
+import type { Stop, TripDoc } from "@/core/trip";
 import { formatTripRange } from "@/lib/format-date";
 import { DAY_COUNT_ERROR, parseDayCount, START_DATE_ERROR } from "@/lib/trip-fields";
 import { localToday, useToday } from "@/lib/use-today";
 import { useTripStore } from "@/store/use-trip-store";
+import { MovePlacesText } from "./move-places-text";
 
 type Fields = { startDate: string | null; dayText: string };
 
@@ -28,6 +29,9 @@ function findErrors({ startDate, dayText }: Fields, savedDate: string | undefine
   };
 }
 
+/** What the user is asked to confirm, when removed days have places. */
+type Move = { stops: Stop[]; startDate: string | undefined; dayCount: number };
+
 type TripDatesDialogProps = { trip: TripDoc; onClose: () => void };
 
 /** Open for as long as it is mounted. */
@@ -42,9 +46,12 @@ export function TripDatesDialog({ trip, onClose }: TripDatesDialogProps) {
   /** Stays true after "Clear", which leaves the field empty. */
   const [showDate, setShowDate] = useState(trip.startDate !== undefined);
   const [errors, setErrors] = useState<Errors>({});
+  /** Set while the pop-up asks about moving places. */
+  const [move, setMove] = useState<Move | null>(null);
 
   const startDateRef = useRef<HTMLInputElement>(null);
   const dayCountRef = useRef<HTMLInputElement>(null);
+  const moveTextRef = useRef<HTMLParagraphElement>(null);
 
   const id = useId();
   const errorId = (name: keyof Errors) => (errors[name] ? `${id}-${name}-error` : undefined);
@@ -84,11 +91,65 @@ export function TripDatesDialog({ trip, onClose }: TripDatesDialogProps) {
       showErrors(found);
       return;
     }
-    const result = changeTripDates({ startDate: fields.startDate ?? undefined, dayCount });
-    if (result.ok) onClose();
-    else showErrors({ dayText: "Days with places can't be removed yet." });
+    const startDate = fields.startDate ?? undefined;
+    const result = changeTripDates({ startDate, dayCount });
+    if (result.ok) {
+      onClose();
+      return;
+    }
+    flushSync(() => setMove({ stops: result.stopsToMove, startDate, dayCount }));
+    // So screen readers read the question.
+    moveTextRef.current?.focus();
   }
 
+  function confirmMove({ startDate, dayCount }: Move) {
+    changeTripDates({ startDate, dayCount }, { moveStops: true });
+    onClose();
+  }
+
+  function goBack() {
+    flushSync(() => setMove(null));
+    dayCountRef.current?.focus();
+  }
+
+  if (move) {
+    const count = move.stops.length;
+    return (
+      <Dialog
+        open
+        onClose={onClose}
+        title={count === 1 ? "Move 1 place?" : `Move ${count} places?`}
+        // The keys keep React from turning one step's button into the other's during a click,
+        // which could submit the form.
+        footer={
+          <>
+            <Button key="back" variant="ghost" onClick={goBack}>
+              Back
+            </Button>
+            <Button
+              key="move"
+              onClick={(event) => {
+                // This button appears where "Save" was. The second click of a double click on
+                // "Save" must not answer a question the user has not seen.
+                if (event.detail <= 1) confirmMove(move);
+              }}
+            >
+              Move places
+            </Button>
+          </>
+        }
+      >
+        <MovePlacesText
+          stops={move.stops}
+          startDate={move.startDate}
+          dayCount={move.dayCount}
+          textRef={moveTextRef}
+        />
+      </Dialog>
+    );
+  }
+
+  // The same `Dialog` as above to React, so it stays open between the steps.
   return (
     <Dialog
       open
@@ -96,10 +157,10 @@ export function TripDatesDialog({ trip, onClose }: TripDatesDialogProps) {
       title="Trip dates and length"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button key="cancel" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form={id}>
+          <Button key="save" type="submit" form={id}>
             Save
           </Button>
         </>
