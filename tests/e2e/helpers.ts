@@ -185,3 +185,81 @@ export async function dragCard(
   // dnd-kit blocks clicks for 50 ms after a drop. With `page.clock` paused, the test must also move the clock on.
   await page.waitForTimeout(100);
 }
+
+/** The days of the trip that the main flow tests create on Home with its suggested date and length. */
+export const MAIN_FLOW_DAYS = ["Wednesday 30 December", "Thursday 31 December", "Friday 1 January"];
+
+/** What the main flow tests add to each day. */
+export const MAIN_FLOW_PLACES = [
+  ["Baga Beach", "Fort Aguada", "Sea View Hotel"],
+  ["Old Goa Church", "Palm Hostel"],
+  [],
+];
+
+type PlannedDay = { places: string[]; stay: string; travel: string[] };
+
+const ROUTE = "Drive, .* min, .* k?m$";
+
+/** On the page and in the saved trip. `travel` lists all of a day's connectors, in order. */
+async function expectPlan(page: Page, plan: PlannedDay[]) {
+  await expectDays(page, MAIN_FLOW_DAYS);
+  await expect(page.getByRole("button", { name: /^Travel from .*calculating$/ })).toHaveCount(0);
+  for (const [index, { places, stay, travel }] of plan.entries()) {
+    const day = page.getByRole("region", { name: MAIN_FLOW_DAYS[index], exact: true });
+    const cards = day.getByRole("button", { name: /^Edit / });
+    await expect(cards).toHaveCount(places.length);
+    for (const [position, place] of places.entries()) {
+      await expect(cards.nth(position)).toHaveAccessibleName(`Edit ${place}`);
+    }
+    await expect(day).toContainText(stay);
+    const connectors = day.getByRole("button", { name: /^Travel from / });
+    await expect(connectors).toHaveCount(travel.length);
+    for (const [position, name] of travel.entries()) {
+      await expect(connectors.nth(position)).toHaveAccessibleName(
+        new RegExp(`^Travel from ${name}${ROUTE}`),
+      );
+    }
+  }
+  const saved = await savedTrip(page);
+  expect(saved.days.map(({ stops }) => stops.map(({ label }) => label))).toEqual(
+    plan.map(({ places }) => places),
+  );
+}
+
+export function expectPlanBeforeMove(page: Page) {
+  const [day1, day2, day3] = MAIN_FLOW_PLACES;
+  return expectPlan(page, [
+    {
+      places: day1,
+      stay: "Staying at Sea View Hotel",
+      travel: ["Baga Beach to Fort Aguada: ", "Fort Aguada to Sea View Hotel: "],
+    },
+    {
+      places: day2,
+      stay: "Staying at Palm Hostel",
+      travel: ["Sea View Hotel to Old Goa Church: day commute, ", "Old Goa Church to Palm Hostel: "],
+    },
+    { places: day3, stay: "Trip ends", travel: [] },
+  ]);
+}
+
+/** With Sea View Hotel moved from the end of day 1 to the start of day 2. */
+export function expectPlanAfterMove(page: Page) {
+  return expectPlan(page, [
+    {
+      places: ["Baga Beach", "Fort Aguada"],
+      stay: "Where are you staying?",
+      travel: ["Baga Beach to Fort Aguada: "],
+    },
+    {
+      places: ["Sea View Hotel", "Old Goa Church", "Palm Hostel"],
+      stay: "Staying at Palm Hostel",
+      travel: [
+        "Fort Aguada to Sea View Hotel: day commute, ",
+        "Sea View Hotel to Old Goa Church: ",
+        "Old Goa Church to Palm Hostel: ",
+      ],
+    },
+    { places: [], stay: "Trip ends", travel: [] },
+  ]);
+}
