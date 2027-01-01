@@ -27,6 +27,12 @@ export function routeKey({ fromPlaceId, toPlaceId, mode }: RouteRequest): string
   return JSON.stringify([fromPlaceId, toPlaceId, mode]);
 }
 
+/** `null` means there is no route, and `undefined` means the result has not loaded yet. */
+export function routeTime(request: RouteRequest, route: Route | null | undefined): LegTime {
+  if (route === undefined) return { kind: "loading", request };
+  return route ? { kind: "known", minutes: route.minutes, meters: route.meters } : { kind: "missing" };
+}
+
 function legTime(from: Stop, to: Stop, commute: Commute | undefined, routes: RouteResults): LegTime {
   // Two custom cards both lack a `placeId`, which does not make them the same place.
   if (from.placeId && from.placeId === to.placeId) return { kind: "samePlace" };
@@ -34,9 +40,7 @@ function legTime(from: Stop, to: Stop, commute: Commute | undefined, routes: Rou
   if (commute?.customLabel?.trim() || !from.placeId || !to.placeId) return { kind: "missing" };
 
   const request = { fromPlaceId: from.placeId, toPlaceId: to.placeId, mode: commute?.mode ?? "DRIVE" };
-  const route = routes[routeKey(request)];
-  if (route === undefined) return { kind: "loading", request };
-  return route ? { kind: "known", minutes: route.minutes, meters: route.meters } : { kind: "missing" };
+  return routeTime(request, routes[routeKey(request)]);
 }
 
 /** One list per day, in day order. A day's list includes its day commute. The trip's first stop has no leg before it. */

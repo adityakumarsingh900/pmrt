@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { moveStop } from "./edit-stops";
-import { dayTravel, routeKey, tripLegs, type LegTime, type Route, type RouteResults } from "./legs";
+import { dayTravel, routeKey, routeTime, tripLegs, type LegTime, type Route, type RouteResults } from "./legs";
 import type { Commute, Stop, TripDoc } from "./trip";
 
 function tripWith(days: Stop[][], commutes: Record<string, Commute> = {}): Pick<TripDoc, "days" | "commutes"> {
@@ -221,6 +221,47 @@ describe("leg times", () => {
 
   test("a blank custom label without a duration uses the route", () => {
     expect(onlyLeg(a, b, drive, { mode: "DRIVE", customLabel: "  " }).time).toEqual({ kind: "known", ...route });
+  });
+});
+
+describe("routeTime", () => {
+  test.each<[string, Route | null | undefined, LegTime]>([
+    ["an absent result is loading", undefined, loading(a, b)],
+    ["a null result has no route", null, { kind: "missing" }],
+    ["a route is known", route, { kind: "known", minutes: 25, meters: 8200 }],
+  ])("%s", (_name, result, expected) => {
+    expect(routeTime(request(a, b), result)).toEqual(expected);
+  });
+
+  test("gives the same times when routes are looked up one leg at a time", () => {
+    const d = place("d");
+    const days = [[a, b, { ...b, id: "b2" }, c], [], [d, custom, otherCustom, { ...a, id: "a2" }, { ...c, id: "c2" }]];
+    const trip = tripWith(days, {
+      "c:d": { mode: "TRANSIT", customLabel: "Overnight ferry" },
+      "custom:other": { mode: "WALK", customMinutes: 15 },
+    });
+    const routes: RouteResults = {
+      [routeKey(request(a, b))]: route,
+      [routeKey(request(b, c))]: null,
+      [routeKey(request(c, d))]: route, // not used, because of the custom label
+    };
+
+    const expected = tripLegs(trip, routes).flat().map((leg) => leg.time);
+    const resolved = tripLegs(trip, {})
+      .flat()
+      .map(({ time }) => (time.kind === "loading" ? routeTime(time.request, routes[routeKey(time.request)]) : time));
+
+    expect(resolved).toEqual(expected);
+    expect(expected.map((time) => time.kind)).toEqual([
+      "known", // a to b
+      "samePlace", // b to b2
+      "missing", // b2 to c, no route
+      "missing", // c to d, custom label
+      "missing", // d to custom
+      "known", // custom to other, custom minutes
+      "missing", // other to a2
+      "loading", // a2 to c2
+    ]);
   });
 });
 

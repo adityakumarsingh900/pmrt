@@ -1,10 +1,12 @@
-import { useId, useRef, type FocusEvent, type ReactNode } from "react";
+import { useId, useRef, type FocusEvent } from "react";
 import { PlusIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
+import type { Leg } from "@/core/legs";
 import type { DayStay } from "@/core/stays";
 import type { Day } from "@/core/trip";
 import { dayParts, formatDay } from "@/lib/format-date";
 import { AddPlaceButton } from "./add-place-button";
+import { Connector } from "./connector";
 import { PlaceCard } from "./place-card";
 import { StayIndicator } from "./stay-indicator";
 
@@ -20,12 +22,13 @@ type DayPanelProps = {
   /** YYYY-MM-DD, absent when the trip has no start date. */
   date?: string;
   stay: DayStay;
-  /** Whether the trip's first place is on this day. Nothing leads to that place. */
-  startsTrip: boolean;
+  /** The travel to each place on this day. The trip's first place has none. */
+  legs: Leg[];
   /** Gets the position for the new place: 0 is before the first card. */
   onAdd: (index: number) => void;
   onEdit: (stopId: string) => void;
   onDelete: (stopId: string) => void;
+  onEditTravel: (leg: Leg) => void;
 };
 
 export function DayPanel({
@@ -33,10 +36,11 @@ export function DayPanel({
   name,
   date,
   stay,
-  startsTrip,
+  legs,
   onAdd,
   onEdit,
   onDelete,
+  onEditTravel,
 }: DayPanelProps) {
   const headingId = useId();
   const rowRef = useRef<HTMLDivElement>(null);
@@ -79,21 +83,35 @@ export function DayPanel({
           className="flex min-w-0 flex-1 scroll-px-2 items-center overflow-x-auto rounded-b-panel py-3.5 pr-3.5 md:rounded-tr-panel md:rounded-bl-none"
         >
           <ol className="flex shrink-0">
-            {day.stops.map((stop, index) => (
-              <li key={stop.id} className="flex shrink-0 items-center">
-                <TravelGap hasLine={index > 0 || !startsTrip}>
-                  <AddPlaceButton
-                    label={`Add a place before ${stop.label}`}
-                    onClick={() => onAdd(index)}
-                  />
-                </TravelGap>
-                <PlaceCard
-                  stop={stop}
-                  onEdit={() => onEdit(stop.id)}
-                  onDelete={() => onDelete(stop.id)}
+            {day.stops.map((stop, index) => {
+              const leg = legs.find(({ to }) => to.id === stop.id);
+              const addButton = (
+                <AddPlaceButton
+                  label={`Add a place before ${stop.label}`}
+                  onClick={() => onAdd(index)}
                 />
-              </li>
-            ))}
+              );
+              return (
+                <li key={stop.id} className="flex shrink-0 items-center">
+                  {leg ? (
+                    <Connector
+                      leg={leg}
+                      onEdit={() => onEditTravel(leg)}
+                      onAdd={() => onAdd(index)}
+                    >
+                      {addButton}
+                    </Connector>
+                  ) : (
+                    <div className="flex w-travel-gap shrink-0 justify-center">{addButton}</div>
+                  )}
+                  <PlaceCard
+                    stop={stop}
+                    onEdit={() => onEdit(stop.id)}
+                    onDelete={() => onDelete(stop.id)}
+                  />
+                </li>
+              );
+            })}
           </ol>
           <div className="shrink-0 px-2">
             <AddPlaceButton
@@ -136,17 +154,5 @@ function DateHeading({ id, date }: { id: string; date: string }) {
         <span className="block font-normal text-ink-soft">{month}</span>
       </span>
     </h2>
-  );
-}
-
-/** Before every card, also without a line, so cards line up from day to day. */
-function TravelGap({ hasLine, children }: { hasLine: boolean; children: ReactNode }) {
-  const line = hasLine && <span aria-hidden className="h-0.5 flex-1 rounded-full bg-line" />;
-  return (
-    <div className="flex w-travel-gap shrink-0 items-center justify-center gap-1.5 px-1.5">
-      {line}
-      {children}
-      {line}
-    </div>
   );
 }

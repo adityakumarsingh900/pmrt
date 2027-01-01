@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { tripDates } from "@/core/dates";
 import type { StopPosition } from "@/core/edit-stops";
+import { tripLegs } from "@/core/legs";
 import { tripStays } from "@/core/stays";
 import type { Day } from "@/core/trip";
 import { focusAfterDelete } from "@/lib/focus-after-delete";
 import { formatDay } from "@/lib/format-date";
 import { useTripStore } from "@/store/use-trip-store";
 import { AddPlaceDialog } from "./add-place-dialog";
+import { CommuteDialog } from "./commute-dialog";
 import { addPlaceElementId, DayPanel } from "./day-panel";
 import { DeletePlaceDialog } from "./delete-place-dialog";
 import { EditPlaceDialog } from "./edit-place-dialog";
@@ -17,7 +19,8 @@ import { stopElementId } from "./place-card";
 
 type PopUp =
   | { kind: "add"; position: StopPosition; dayName: string }
-  | { kind: "edit" | "delete"; stopId: string };
+  | { kind: "edit" | "delete"; stopId: string }
+  | { kind: "commute"; legKey: string };
 
 function focusAndShow(elementId: string) {
   const element = document.getElementById(elementId);
@@ -37,18 +40,22 @@ export function PlannerBoard() {
 
   const dates = tripDates(trip);
   const stays = tripStays(trip);
-  const firstDayWithPlaces = trip.days.findIndex((day) => day.stops.length > 0);
+  // Without routes, or every arriving route would redraw the whole board. Each connector reads its own.
+  const legs = tripLegs(trip, {});
   const dayName = (index: number) => {
     const date = dates?.[index].date;
     return date ? formatDay(date) : `Day ${index + 1}`;
   };
 
   // The card that the edit pop-up or the delete confirmation is about.
-  const openStopId = popUp && popUp.kind !== "add" ? popUp.stopId : undefined;
+  const openStopId =
+    popUp?.kind === "edit" || popUp?.kind === "delete" ? popUp.stopId : undefined;
   const openDayIndex = trip.days.findIndex((day) =>
     day.stops.some((stop) => stop.id === openStopId),
   );
   const openStop = trip.days[openDayIndex]?.stops.find((stop) => stop.id === openStopId);
+  const openLeg =
+    popUp?.kind === "commute" ? legs.flat().find(({ key }) => key === popUp.legKey) : undefined;
 
   function deletePlace(day: Day, stopId: string) {
     const nextStopId = focusAfterDelete(day.stops, stopId);
@@ -71,7 +78,7 @@ export function PlannerBoard() {
             name={name}
             date={dates?.[index].date}
             stay={stays[index]}
-            startsTrip={index === firstDayWithPlaces}
+            legs={legs[index]}
             onAdd={(stopIndex) =>
               setPopUp({
                 kind: "add",
@@ -81,6 +88,7 @@ export function PlannerBoard() {
             }
             onEdit={(stopId) => setPopUp({ kind: "edit", stopId })}
             onDelete={(stopId) => setPopUp({ kind: "delete", stopId })}
+            onEditTravel={(leg) => setPopUp({ kind: "commute", legKey: leg.key })}
           />
         );
       })}
@@ -108,6 +116,13 @@ export function PlannerBoard() {
           dayName={dayName(openDayIndex)}
           onKeep={() => setPopUp(null)}
           onDelete={() => deletePlace(trip.days[openDayIndex], openStop.id)}
+        />
+      )}
+      {openLeg && (
+        <CommuteDialog
+          leg={openLeg}
+          commute={trip.commutes[openLeg.key]}
+          onClose={() => setPopUp(null)}
         />
       )}
     </div>

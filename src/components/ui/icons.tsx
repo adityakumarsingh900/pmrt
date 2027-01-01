@@ -38,6 +38,10 @@ export function TrashIcon() {
   );
 }
 
+export function PencilIcon() {
+  return <Icon path="M3 13l.7-2.9 7-7a1.5 1.5 0 0 1 2.2 2.2l-7 7zM9.5 4.3l2.2 2.2" />;
+}
+
 export function UndoIcon() {
   return <Icon path="M6 3L3 6l3 3M3 6h6a4 4 0 0 1 0 8H7" />;
 }
@@ -49,5 +53,29 @@ export function BedIcon() {
 export function PinIcon() {
   return (
     <Icon path="M8 14.2S3.3 10.4 3.3 6.6a4.7 4.7 0 0 1 9.4 0C12.7 10.4 8 14.2 8 14.2zM9.4 6.6a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 0 1 2.8 0z" />
+  );
+}
+
+export function CarIcon() {
+  return (
+    <Icon path="M2.5 11.2V8.4L4 4.9a1 1 0 0 1 .9-.6h6.2a1 1 0 0 1 .9.6l1.5 3.5v2.8zM2.5 8.2h11M4.2 11.2v1.6M11.8 11.2v1.6" />
+  );
+}
+
+export function TransitIcon() {
+  return (
+    <Icon path="M3.2 11.8V3.9a1.2 1.2 0 0 1 1.2-1.2h7.2a1.2 1.2 0 0 1 1.2 1.2v7.9zM3.2 8h9.6M5.2 11.8v1.6M10.8 11.8v1.6" />
+  );
+}
+
+export function WalkIcon() {
+  return (
+    <Icon path="M9.8 2.5a1.1 1.1 0 1 1-2.2 0 1.1 1.1 0 0 1 2.2 0zM8.2 5.6v3.6l2.3 1.9.5 3.1M8.2 9.2l-1 2.4-2.2 2.6M5.2 8.6l.6-1.9 2.4-1.1 1.6 1.9 2 .6" />
+  );
+}
+
+export function BikeIcon() {
+  return (
+    <Icon path="M6.3 11a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM14.7 11a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM3.8 11l2.2-4.5h4.2M12.2 11L9.6 3.8h1.8M4.8 4.3h2" />
   );
 }
