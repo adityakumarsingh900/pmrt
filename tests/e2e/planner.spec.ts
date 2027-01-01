@@ -6,6 +6,7 @@ import {
   horizontalOverflow,
   longTrip,
   openHome,
+  placeCards,
   PLANNED_TRIP,
   SAVED_TRIP,
   savedTrip,
@@ -193,7 +194,7 @@ test("each day shows its date and its places in order", async ({ page }) => {
   );
   for (const { date, cards } of PLANNED_DAYS) {
     const panel = dayPanel(page, date);
-    await expect(panel.getByRole("listitem")).toHaveText(cards);
+    await expect(placeCards(panel)).toHaveText(cards);
     await expect(addFirstButtons(panel)).toHaveCount(cards.length === 0 ? 1 : 0);
     // One before each card and one after the last.
     await expect(panel.getByRole("button", { name: /^Add a place (before|at the end)/ })).toHaveCount(
@@ -268,7 +269,9 @@ test("moving with Tab to a card outside the view scrolls it into view", async ({
 
   await card("Goa Airport").focus();
   for (const name of ["Baga Beach", "Fort Aguada", "Sea View Hotel"]) {
-    // On the way are the card's delete button and the button that adds a place after it.
+    // On the way are the card's delete button, the travel to the next card and the button that
+    // adds a place between them.
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
@@ -285,9 +288,9 @@ const backButton = (page: Page, day: string) =>
 const stayHereButton = (page: Page, day: string) =>
   dayPanel(page, day).getByRole("button", { name: "I'm staying here", exact: true });
 
-/** The buttons of the Stay Indicator, without the ones that add, edit or delete a place. */
+/** The buttons of the Stay Indicator, without the ones for places and travel. */
 const stayButtons = (within: Locator) =>
-  within.getByRole("button", { name: /^(?!Add a place|Edit |Delete )/ });
+  within.getByRole("button", { name: /^(?!Add a place|Edit |Delete |Travel from )/ });
 
 /** The planned trip with other places on its first day. */
 const withFirstDay = (stops: Stop[]): TripDoc => ({
@@ -321,7 +324,7 @@ for (const { how, use } of [
 
     const cards = ["Old Goa Church", "Spice Farm", "Sea View Hotel"];
     const panel = dayPanel(page, DAY_2);
-    await expect(panel.getByRole("listitem")).toHaveText(cards);
+    await expect(placeCards(panel)).toHaveText(cards);
     await expect(page.locator(":focus")).toHaveText("Staying at Sea View Hotel");
     await expect(stayButtons(panel)).toHaveCount(0);
     await expect(row(page, DAY_2).getByText("Sea View Hotel")).toBeInViewport({ ratio: 1 });
@@ -329,7 +332,7 @@ for (const { how, use } of [
 
     await page.reload();
     await expect(panel).toContainText("Staying at Sea View Hotel");
-    await expect(panel.getByRole("listitem")).toHaveText(cards);
+    await expect(placeCards(panel)).toHaveText(cards);
   });
 
   test(`staying at the last place with ${how} adds no card and is saved`, async ({ page }) => {
@@ -339,11 +342,11 @@ for (const { how, use } of [
     const panel = dayPanel(page, DAY_2);
     await expect(page.locator(":focus")).toHaveText("Staying at Spice Farm");
     await expect(stayButtons(panel)).toHaveCount(0);
-    await expect(panel.getByRole("listitem")).toHaveText(["Old Goa Church", "Spice Farm"]);
+    await expect(placeCards(panel)).toHaveText(["Old Goa Church", "Spice Farm"]);
 
     await page.reload();
     await expect(panel).toContainText("Staying at Spice Farm");
-    await expect(panel.getByRole("listitem")).toHaveText(["Old Goa Church", "Spice Farm"]);
+    await expect(placeCards(panel)).toHaveText(["Old Goa Church", "Spice Farm"]);
   });
 }
 
@@ -432,7 +435,7 @@ test("a hint action is still there after visiting the dashboard", async ({ page 
 
   const panel = dayPanel(page, DAY_2);
   await expect(panel).toContainText("Staying at Sea View Hotel");
-  await expect(panel.getByRole("listitem")).toHaveText([
+  await expect(placeCards(panel)).toHaveText([
     "Old Goa Church",
     "Spice Farm",
     "Sea View Hotel",
@@ -442,11 +445,11 @@ test("a hint action is still there after visiting the dashboard", async ({ page 
 test("a 30-day trip shows every place, and its last row scrolls to the end", async ({ page }) => {
   await openPlanner(page, longTrip());
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(30);
-  await expect(page.getByRole("main").getByRole("group").getByRole("listitem")).toHaveCount(300);
+  await expect(placeCards(page.getByRole("main").getByRole("group"))).toHaveCount(300);
   expect(await horizontalOverflow(page)).toBe(0);
 
   const lastRow = row(page, "Sunday 14 February");
-  const lastCard = lastRow.getByRole("listitem").last();
+  const lastCard = placeCards(lastRow).last();
   await lastRow.scrollIntoViewIfNeeded();
   await expect(lastCard).not.toBeInViewport();
   await lastRow.evaluate((element) => {
@@ -462,7 +465,7 @@ test("a place on several days shows its photo on each", async ({ page }) => {
     stops: [{ id: `${id}-goa`, placeId: "fake-goa", label: `Goa on ${id}` }],
   }));
   await openPlanner(page, { ...SAVED_TRIP, days });
-  const cards = page.getByRole("main").getByRole("group").getByRole("listitem");
+  const cards = placeCards(page.getByRole("main").getByRole("group"));
   await expect(cards).toHaveText(["Goa on d1", "Goa on d2", "Goa on d3"]);
   for (const card of await cards.all()) {
     await card.scrollIntoViewIfNeeded();

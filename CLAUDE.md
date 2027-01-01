@@ -83,7 +83,7 @@ Never show arrival times, departure times, start times or time spent at a place.
 - Merge consecutive nights with the same `placeId` into one stay. For custom cards, compare the stop id. Returning to a hotel after staying elsewhere is a separate block, but the stay count counts distinct places.
 
 ### Connectors
-- Same day: a pill between neighbouring cards, such as `25 mins • 8.2 km`. Hover or tap shows the route and an insert action.
+- Same day: between neighbouring cards, the travel mode and time above the line and the distance below it. Hover shows the route. A click or tap also offers to change the travel or insert a place.
 - Between days, `DAY COMMUTE`: from the last place of the most recent earlier day that has places, to today's first place. It counts in today's totals.
 - The first place of the trip has no connector before it.
 - Hide the time when both ends are the same place.

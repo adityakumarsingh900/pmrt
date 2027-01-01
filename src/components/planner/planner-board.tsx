@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { tripDates } from "@/core/dates";
 import type { StopPosition } from "@/core/edit-stops";
+import { tripLegs } from "@/core/legs";
 import { tripStays } from "@/core/stays";
 import type { Day } from "@/core/trip";
 import { focusAfterDelete } from "@/lib/focus-after-delete";
@@ -37,7 +38,8 @@ export function PlannerBoard() {
 
   const dates = tripDates(trip);
   const stays = tripStays(trip);
-  const firstDayWithPlaces = trip.days.findIndex((day) => day.stops.length > 0);
+  // Without routes, or every arriving route would redraw the whole board. Each connector reads its own.
+  const legs = tripLegs(trip, {});
   const dayName = (index: number) => {
     const date = dates?.[index].date;
     return date ? formatDay(date) : `Day ${index + 1}`;
@@ -71,7 +73,7 @@ export function PlannerBoard() {
             name={name}
             date={dates?.[index].date}
             stay={stays[index]}
-            startsTrip={index === firstDayWithPlaces}
+            legs={legs[index]}
             onAdd={(stopIndex) =>
               setPopUp({
                 kind: "add",
@@ -81,6 +83,7 @@ export function PlannerBoard() {
             }
             onEdit={(stopId) => setPopUp({ kind: "edit", stopId })}
             onDelete={(stopId) => setPopUp({ kind: "delete", stopId })}
+            onEditTravel={() => {}}
           />
         );
       })}

@@ -132,6 +132,11 @@ export function longTrip(): TripDoc {
   };
 }
 
+/** The place cards in order, without the connectors beside them. */
+export function placeCards(within: Page | Locator): Locator {
+  return within.getByRole("listitem").locator(".w-stop-card");
+}
+
 /** The days on the planner, in order. */
 export async function expectDays(page: Page, names: string[]) {
   const headings = page.getByRole("heading", { level: 2 });
