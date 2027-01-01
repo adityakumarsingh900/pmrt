@@ -98,6 +98,16 @@ async function visitPopUps(page: Page, check: () => Promise<void>) {
   await check();
   await button(dialog, "Close").tap();
   await expect(dialog).toHaveCount(0);
+
+  await page.getByRole("button", { name: /^Change dates and length: / }).tap();
+  await dialog.getByRole("textbox", { name: "Number of days" }).fill("1");
+  await check();
+  await button(dialog, "Save").tap();
+  await expect(button(dialog, "Move places")).toBeVisible();
+  await check();
+  await button(dialog, "Back").tap();
+  await button(dialog, "Cancel").tap();
+  await expect(dialog).toHaveCount(0);
 }
 
 /** Also behind an open pop-up. The view switch has links that look like buttons. */
