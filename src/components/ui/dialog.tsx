@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { keyboardInsets } from "@/lib/keyboard-insets";
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
 
@@ -13,6 +14,42 @@ type DialogProps = {
   children: ReactNode;
   footer?: ReactNode;
 };
+
+/**
+ * Keeps an open dialog in the part of the page that the phone keyboard leaves visible. Browsers
+ * lay a page out as if the keyboard were not there, and only `visualViewport` reports it.
+ *
+ * Writes to the element and not to React state, because these events arrive on every frame.
+ */
+function avoidKeyboard(dialog: HTMLDialogElement) {
+  const visible = window.visualViewport;
+  if (!visible) return () => {};
+  let current = { top: 0, bottom: 0 };
+
+  function update() {
+    if (!visible) return;
+    const next = keyboardInsets(visible, document.documentElement.clientHeight);
+    if (next.top === current.top && next.bottom === current.bottom) return;
+    current = next;
+    dialog.style.setProperty("--covered-top", `${next.top}px`);
+    dialog.style.setProperty("--covered-bottom", `${next.bottom}px`);
+    dialog.toggleAttribute("data-keyboard", next.top + next.bottom > 0);
+    // Another pop-up may lie over this one and have the focus.
+    const focused = document.activeElement;
+    if (dialog.contains(focused)) focused?.scrollIntoView({ block: "nearest" });
+  }
+
+  update();
+  visible.addEventListener("resize", update);
+  visible.addEventListener("scroll", update);
+  return () => {
+    visible.removeEventListener("resize", update);
+    visible.removeEventListener("scroll", update);
+    dialog.style.removeProperty("--covered-top");
+    dialog.style.removeProperty("--covered-bottom");
+    dialog.removeAttribute("data-keyboard");
+  };
+}
 
 /**
  * A modal pop-up. Clicking outside does not close it, because that could lose typed text.
@@ -31,9 +68,13 @@ export function Dialog({ open, onClose, title, children, footer }: DialogProps) 
     const dialog = ref.current;
     if (!open || !dialog) return;
     dialog.showModal();
+    const stopAvoidingKeyboard = avoidKeyboard(dialog);
     // React's `autoFocus` runs before the dialog is shown, so it has no effect here.
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      stopAvoidingKeyboard();
+    };
   }, [open]);
 
   return (
@@ -55,10 +96,15 @@ export function Dialog({ open, onClose, title, children, footer }: DialogProps) 
         if (open && !event.currentTarget.open) onClose();
       }}
       // `open:flex`, because a plain `flex` would show the closed dialog.
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col overflow-hidden rounded-panel bg-card text-ink backdrop:bg-ink/60 open:flex"
+      // The automatic margins centre it between `top` and `bottom`.
+      className="group/dialog top-(--covered-top,0px) bottom-(--covered-bottom,0px) m-auto max-h-[calc(100dvh-2rem-var(--covered-top,0px)-var(--covered-bottom,0px))] w-[calc(100%-2rem)] max-w-md flex-col overflow-hidden rounded-panel bg-card text-ink backdrop:bg-ink/60 open:flex"
     >
-      <div className="flex shrink-0 items-start justify-between gap-3 py-3 pr-3 pl-5">
-        <h2 id={titleId} className="min-w-0 py-1.5 text-24 font-semibold wrap-anywhere">
+      {/* `data-keyboard` marks a short pop-up, which gives up spacing for its content. */}
+      <div className="flex shrink-0 items-start justify-between gap-3 py-3 pr-3 pl-5 group-data-keyboard/dialog:py-1">
+        <h2
+          id={titleId}
+          className="min-w-0 py-1.5 text-24 font-semibold wrap-anywhere group-data-keyboard/dialog:py-2 group-data-keyboard/dialog:text-18"
+        >
           {title}
         </h2>
         <IconButton label="Close" onClick={onClose}>
@@ -66,11 +112,11 @@ export function Dialog({ open, onClose, title, children, footer }: DialogProps) 
         </IconButton>
       </div>
       {/* The margin and padding leave room for focus rings, on this area and inside it. */}
-      <div className="mx-1 min-h-0 overflow-y-auto px-4 pt-1 pb-5 wrap-anywhere">
+      <div className="mx-1 min-h-0 overflow-y-auto px-4 pt-1 pb-5 wrap-anywhere group-data-keyboard/dialog:scroll-py-2 group-data-keyboard/dialog:overscroll-contain group-data-keyboard/dialog:pb-3">
         {open && children}
       </div>
       {open && footer && (
-        <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-line px-5 py-4">
+        <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-line px-5 py-4 group-data-keyboard/dialog:gap-2 group-data-keyboard/dialog:px-4 group-data-keyboard/dialog:py-2">
           {footer}
         </div>
       )}
