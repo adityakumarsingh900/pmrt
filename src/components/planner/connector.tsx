@@ -1,10 +1,8 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Spinner } from "@/components/ui/spinner";
-import type { Leg, LegTime } from "@/core/legs";
-import { formatDistance, formatMinutes } from "@/lib/format-travel";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import type { Leg } from "@/core/legs";
+import { formatDistance } from "@/lib/format-travel";
 import { useLegTime } from "@/store/use-leg-time";
-import { routeMode } from "./travel-modes";
-import { TravelPopover } from "./travel-popover";
+import { needsTravelTime, TravelButton, TravelText } from "./travel-button";
 import { TravelPreview } from "./travel-preview";
 
 type ConnectorProps = {
@@ -21,13 +19,9 @@ type ConnectorProps = {
 export function Connector({ leg, onEdit, onAdd, children }: ConnectorProps) {
   const time = useLegTime(leg);
   const meters = time.kind === "known" ? time.meters : undefined;
-  // There is nothing to show in the details yet, so a click goes straight to the form.
-  const needsTime = time.kind === "missing" && !leg.customLabel;
 
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const [hovered, setHovered] = useState(false);
-  const popoverId = useId();
-  const anchorName = `--travel-${popoverId}`;
+  const anchorName = `--travel-${useId()}`;
 
   // Next.js can hide this page and show it again later, and then no preview should be open.
   useEffect(() => () => setHovered(false), []);
@@ -41,34 +35,21 @@ export function Connector({ leg, onEdit, onAdd, children }: ConnectorProps) {
     >
       {time.kind !== "samePlace" && (
         <>
-          <button
-            ref={buttonRef}
-            type="button"
-            aria-label={accessibleName(leg, time)}
-            popoverTarget={needsTime ? undefined : popoverId}
-            onClick={() => {
-              setHovered(false);
-              if (needsTime) onEdit();
-            }}
-            onPointerEnter={({ pointerType }) => setHovered(pointerType === "mouse")}
-            onPointerLeave={() => setHovered(false)}
-            className="mx-1 flex min-h-full cursor-pointer flex-col items-center justify-end self-end rounded-button pb-0.5 text-13 leading-4 font-semibold hover:bg-ink/8 active:bg-ink/8"
+          <TravelButton
+            leg={leg}
+            time={time}
+            anchorName={anchorName}
+            onEdit={onEdit}
+            onAdd={onAdd}
+            onHoverChange={setHovered}
+            className="mx-1 min-h-full items-center justify-end self-end pb-0.5"
           >
             {leg.isDayCommute && (
               <span className="max-w-full truncate font-normal text-ink-soft">Day commute</span>
             )}
             <TravelText leg={leg} time={time} />
-          </button>
-          <TravelPopover
-            id={popoverId}
-            leg={leg}
-            time={time}
-            style={{ positionAnchor: anchorName }}
-            openerRef={buttonRef}
-            onEdit={onEdit}
-            onAdd={onAdd}
-          />
-          {hovered && !needsTime && (
+          </TravelButton>
+          {hovered && !needsTravelTime(leg, time) && (
             <TravelPreview
               leg={leg}
               time={time}
@@ -90,46 +71,4 @@ export function Connector({ leg, onEdit, onAdd, children }: ConnectorProps) {
       )}
     </div>
   );
-}
-
-function TravelText({ leg, time }: { leg: Leg; time: LegTime }) {
-  const mode = routeMode(leg, time);
-  if (mode) {
-    return (
-      <span className="flex max-w-full items-center gap-1">
-        <mode.Icon />
-        {time.kind === "known" ? (
-          <span className="truncate">{formatMinutes(time.minutes)}</span>
-        ) : (
-          <Spinner />
-        )}
-      </span>
-    );
-  }
-  if (time.kind === "missing" && !leg.customLabel) {
-    return <span className="max-w-full truncate text-accent">Add travel time</span>;
-  }
-  return (
-    <>
-      {leg.customLabel && <span className="max-w-full truncate">{leg.customLabel}</span>}
-      {time.kind === "known" && (
-        <span className="max-w-full truncate">{formatMinutes(time.minutes)}</span>
-      )}
-    </>
-  );
-}
-
-function accessibleName(leg: Leg, time: LegTime): string {
-  let travel: (string | undefined | false)[];
-  if (time.kind === "loading") travel = ["calculating"];
-  else if (time.kind === "known") {
-    travel = [
-      routeMode(leg, time)?.label ?? leg.customLabel,
-      formatMinutes(time.minutes),
-      time.meters !== undefined && formatDistance(time.meters),
-    ];
-  } else travel = [leg.customLabel ?? "add travel time"];
-
-  const shown = [leg.isDayCommute && "day commute", ...travel].filter(Boolean).join(", ");
-  return `Travel from ${leg.from.label} to ${leg.to.label}: ${shown}`;
 }

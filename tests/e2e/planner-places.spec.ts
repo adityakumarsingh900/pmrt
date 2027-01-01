@@ -682,7 +682,11 @@ test("the rest of a card still opens the edit pop-up while its delete icon shows
 test("on a touch screen, a tap where the hidden delete icon is opens the edit pop-up", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ ...devices["Pixel 7"] });
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    // Wide enough for the day boards.
+    viewport: { width: 900, height: 720 },
+  });
   const page = await context.newPage();
   await openPlanner(page);
   const icon = deleteIcon(page, DAY_2, "Old Goa Church");

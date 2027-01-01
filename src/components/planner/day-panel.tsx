@@ -4,14 +4,14 @@ import { Panel } from "@/components/ui/panel";
 import type { Leg } from "@/core/legs";
 import type { DayStay } from "@/core/stays";
 import type { Day } from "@/core/trip";
-import { dayParts, formatDay } from "@/lib/format-date";
 import { AddPlaceButton } from "./add-place-button";
 import { Connector } from "./connector";
+import { DateHeading } from "./date-heading";
 import { DropGap, DropRow, EmptyDayGap } from "./drop-targets";
 import { PlaceCard } from "./place-card";
 import { StayIndicator } from "./stay-indicator";
 
-/** For moving focus to an empty day's "Add a place" button. */
+/** For moving focus to the button that adds a place to an empty day. */
 export function addPlaceElementId(dayId: string): string {
   return `add-place-${dayId}`;
 }
@@ -61,16 +61,10 @@ export function DayPanel({
   }
 
   return (
-    <Panel as="section" aria-labelledby={headingId} className="flex flex-col md:flex-row">
+    <Panel as="section" aria-labelledby={headingId} className="flex">
       {/* Beside the row and not in it, so it stays in place while the row scrolls. */}
-      <div className="flex shrink-0 flex-col justify-center gap-3 px-4.5 pt-3.5 pb-1.5 md:w-[212px] md:pr-4 md:pb-3.5">
-        {date ? (
-          <DateHeading id={headingId} date={date} />
-        ) : (
-          <h2 id={headingId} className="text-32 font-semibold">
-            {name}
-          </h2>
-        )}
+      <div className="flex w-[212px] shrink-0 flex-col justify-center gap-3 py-3.5 pr-4 pl-4.5">
+        <DateHeading id={headingId} name={name} date={date} />
         <StayIndicator dayId={day.id} stay={stay} onHotelAdded={scrollToLastPlace} />
       </div>
       <DropRow dayId={day.id}>
@@ -82,7 +76,7 @@ export function DayPanel({
             onFocus={showFocused}
             // The corners match the panel's, or cards would stick out of them while scrolling.
             // The scroll padding leaves room for the focus ring of a card at the edge.
-            className="flex min-w-0 flex-1 scroll-px-2 items-center overflow-x-auto rounded-b-panel py-3.5 pr-3.5 md:rounded-tr-panel md:rounded-bl-none"
+            className="flex min-w-0 flex-1 scroll-px-2 items-center overflow-x-auto rounded-r-panel py-3.5 pr-3.5"
           >
             <ol className="flex shrink-0">
               {day.stops.map((stop, index) => {
@@ -156,23 +150,5 @@ export function DayPanel({
         )}
       </DropRow>
     </Panel>
-  );
-}
-
-function DateHeading({ id, date }: { id: string; date: string }) {
-  const { weekday, day, month } = dayParts(date);
-  return (
-    <h2
-      id={id}
-      // The visible order, "16 Saturday January", reads badly aloud.
-      aria-label={formatDay(date)}
-      className="flex items-center gap-2.5 text-14 font-semibold"
-    >
-      <span className="text-32">{day}</span>
-      <span>
-        <span className="block">{weekday}</span>
-        <span className="block font-normal text-ink-soft">{month}</span>
-      </span>
-    </h2>
   );
 }

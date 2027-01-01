@@ -9,7 +9,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   use: { baseURL, trace: "retain-on-failure" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /[\\/]timeline[^\\/]*\.spec\.ts$/ },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /[\\/]planner[^\\/]*\.spec\.ts$/ },
   ],
   webServer: {

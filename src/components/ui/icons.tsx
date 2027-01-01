@@ -42,6 +42,14 @@ export function PencilIcon() {
   return <Icon path="M3 13l.7-2.9 7-7a1.5 1.5 0 0 1 2.2 2.2l-7 7zM9.5 4.3l2.2 2.2" />;
 }
 
+export function ArrowUpIcon() {
+  return <Icon path="M8 12.5v-9M4.5 7L8 3.5 11.5 7" />;
+}
+
+export function ArrowDownIcon() {
+  return <Icon path="M8 3.5v9M4.5 9L8 12.5 11.5 9" />;
+}
+
 export function UndoIcon() {
   return <Icon path="M6 3L3 6l3 3M3 6h6a4 4 0 0 1 0 8H7" />;
 }

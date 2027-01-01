@@ -12,6 +12,8 @@ const COLOURS = {
   surface: `bg-panel text-ink ${DARKEN_ON_HOVER}`,
   ghost: `text-ink-soft ${TINT_ON_HOVER}`,
 };
+// The look of `disabled` in CONTROL, for buttons that must keep keyboard focus.
+const ARIA_DISABLED = "cursor-not-allowed bg-accent-soft text-ink-soft";
 
 export function IconButton({
   label,
@@ -20,12 +22,14 @@ export function IconButton({
   className = "",
   ...props
 }: IconButtonProps) {
+  const isAriaDisabled = props["aria-disabled"] === true || props["aria-disabled"] === "true";
+
   return (
     <button
       {...props}
       type={type}
       aria-label={label}
-      className={`inline-flex size-11 shrink-0 items-center justify-center pointer-fine:size-9 ${CONTROL} ${COLOURS[variant]} ${className}`}
+      className={`inline-flex size-11 shrink-0 items-center justify-center pointer-fine:size-9 ${CONTROL} ${isAriaDisabled ? ARIA_DISABLED : COLOURS[variant]} ${className}`}
     />
   );
 }

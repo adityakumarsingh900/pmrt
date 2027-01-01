@@ -647,7 +647,11 @@ test("moving a day's last card changes that night's stay, and the card keeps its
 });
 
 test("swiping a row on a card scrolls it and moves no card", async ({ browser }) => {
-  const context = await browser.newContext({ ...devices["Pixel 7"] });
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    // Wide enough for the day boards.
+    viewport: { width: 900, height: 720 },
+  });
   const page = await context.newPage();
   const touchErrors = collectErrors(page);
   await openPlanner(page);

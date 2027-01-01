@@ -22,6 +22,9 @@ export function useTripStore<T>(selector: (state: TripState) => T): T {
   return useStore(tripStore, selector);
 }
 
+/** The trip right now, for code that runs just after a change and before the next render. */
+export const currentTrip = () => tripStore.getState().trip;
+
 /** Loads the saved trip after mounting, so the first browser render matches the server's HTML. */
 export function useLoadTrip(): void {
   useEffect(() => tripStore.getState().load(), []);

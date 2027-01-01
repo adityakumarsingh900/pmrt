@@ -11,7 +11,7 @@ type StayIndicatorProps = {
   dayId: string;
   stay: DayStay;
   /** Called once the hotel's card is on the page. */
-  onHotelAdded: () => void;
+  onHotelAdded?: () => void;
 };
 
 export function StayIndicator({ dayId, stay, onHotelAdded }: StayIndicatorProps) {
@@ -52,7 +52,7 @@ export function StayIndicator({ dayId, stay, onHotelAdded }: StayIndicatorProps)
               <Button
                 onClick={() => {
                   settle(() => addPreviousHotel(dayId));
-                  onHotelAdded();
+                  onHotelAdded?.();
                 }}
               >
                 Back to {stay.previousHotel.label}
