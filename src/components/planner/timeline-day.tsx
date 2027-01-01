@@ -5,13 +5,16 @@ import { DateHeading } from "./date-heading";
 import type { DayLayoutProps, PlannerDay } from "./day-layout";
 import { addPlaceElementId } from "./day-panel";
 import { StayIndicator } from "./stay-indicator";
-import { TimelineCard } from "./timeline-card";
+import { TimelineCard, type MoveDirection } from "./timeline-card";
 import { TimelineConnector } from "./timeline-connector";
 
 type TimelineDayProps = PlannerDay &
   Omit<DayLayoutProps, "days" | "onAdd"> & {
+    isFirstDay: boolean;
+    isLastDay: boolean;
     /** Gets the position for the new place: 0 is before the first card. */
     onAdd: (index: number) => void;
+    onMove: (stopId: string, direction: MoveDirection) => void;
   };
 
 export function TimelineDay({
@@ -20,7 +23,10 @@ export function TimelineDay({
   date,
   stay,
   legs,
+  isFirstDay,
+  isLastDay,
   onAdd,
+  onMove,
   onEdit,
   onDelete,
   onEditTravel,
@@ -53,6 +59,9 @@ export function TimelineDay({
               />
               <TimelineCard
                 stop={stop}
+                canMoveUp={!isFirstDay || index > 0}
+                canMoveDown={!isLastDay || index < day.stops.length - 1}
+                onMove={(direction) => onMove(stop.id, direction)}
                 onEdit={() => onEdit(stop.id)}
                 onDelete={() => onDelete(stop.id)}
               />

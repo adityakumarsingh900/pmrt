@@ -2,19 +2,35 @@ import Image from "next/image";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
-import { TrashIcon } from "@/components/ui/icons";
+import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from "@/components/ui/icons";
 import type { Stop } from "@/core/trip";
 import { usePlace } from "@/store/use-place";
 import { stopElementId } from "./place-card";
 
+export type MoveDirection = "up" | "down";
+
+/** Lets a move find the button again when the card is on another day. */
+export const moveButtonId = (stopId: string, direction: MoveDirection) =>
+  `move-${direction}-${stopId}`;
+
 type TimelineCardProps = {
   stop: Stop;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMove: (direction: MoveDirection) => void;
   onEdit: () => void;
   /** Ask for confirmation here. */
   onDelete: () => void;
 };
 
-export function TimelineCard({ stop, onEdit, onDelete }: TimelineCardProps) {
+export function TimelineCard({
+  stop,
+  canMoveUp,
+  canMoveDown,
+  onMove,
+  onEdit,
+  onDelete,
+}: TimelineCardProps) {
   const photoUrl = usePlace(stop.placeId)?.photo?.url;
   // The address and not a flag, so a different photo is still tried.
   const [failedUrl, setFailedUrl] = useState<string>();
@@ -52,6 +68,25 @@ export function TimelineCard({ stop, onEdit, onDelete }: TimelineCardProps) {
       {/* `relative` puts the controls above the card's button. No wider than they are, so taps
           beside them still open the card. */}
       <div className="relative flex shrink-0 self-end min-[390px]:self-auto">
+        {/* Not `disabled`: that would drop keyboard focus when the card reaches the end of the trip. */}
+        <IconButton
+          id={moveButtonId(stop.id, "up")}
+          label={`Move up ${stop.label}`}
+          aria-disabled={!canMoveUp}
+          onClick={canMoveUp ? () => onMove("up") : undefined}
+          className="touch-manipulation"
+        >
+          <ArrowUpIcon />
+        </IconButton>
+        <IconButton
+          id={moveButtonId(stop.id, "down")}
+          label={`Move down ${stop.label}`}
+          aria-disabled={!canMoveDown}
+          onClick={canMoveDown ? () => onMove("down") : undefined}
+          className="touch-manipulation"
+        >
+          <ArrowDownIcon />
+        </IconButton>
         <IconButton label={`Delete ${stop.label}`} onClick={onDelete}>
           <TrashIcon />
         </IconButton>

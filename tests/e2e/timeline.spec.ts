@@ -162,11 +162,11 @@ test("tapping a card opens the edit pop-up, also beside its name", async ({ page
   await expectCards(page, DAY_2, ["The old church", "Spice Farm"]);
   await expect(cards(page, DAY_2).first()).toBeFocused();
 
-  // On a narrow phone, the space left of Delete belongs to the card too.
+  // On a narrow phone, the space left of the buttons belongs to the card too.
   await page.setViewportSize({ width: 360, height: 740 });
-  const remove = button(page, "Delete Spice Farm");
-  await remove.scrollIntoViewIfNeeded();
-  const { x, y, height } = await boxOf(remove);
+  const moveUp = button(page, "Move up Spice Farm");
+  await moveUp.scrollIntoViewIfNeeded();
+  const { x, y, height } = await boxOf(moveUp);
   await page.touchscreen.tap(x - 40, y + height / 2);
   await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Spice Farm");
 });
