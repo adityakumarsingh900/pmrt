@@ -336,11 +336,17 @@ test("a place added from the travel details lands between the two cards", async 
 test("on a touch screen, one tap opens the travel details with both actions", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ ...devices["Pixel 7"] });
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    // Wide enough for the day boards.
+    viewport: { width: 900, height: 720 },
+  });
   const page = await context.newPage();
   await openPlanner(page);
   const connector = travel(page, DAY_1, "Fort Aguada");
   await expect(connector).toHaveAccessibleName(DRIVE_TO_FORT);
+  // At this width the row's edge cuts off the button, and then also its details.
+  await connector.scrollIntoViewIfNeeded();
   // At the bottom of the button, where the time is and the `+` is close.
   const { width, height } = await boxOf(connector);
   await connector.tap({ position: { x: width / 2, y: height - 3 } });

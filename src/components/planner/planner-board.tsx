@@ -9,12 +9,14 @@ import { tripStays } from "@/core/stays";
 import type { Day } from "@/core/trip";
 import { focusAfterDelete } from "@/lib/focus-after-delete";
 import { formatDay } from "@/lib/format-date";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { useTripStore } from "@/store/use-trip-store";
 import { AddPlaceDialog } from "./add-place-dialog";
 import { CommuteDialog } from "./commute-dialog";
 import { DayBoards } from "./day-boards";
 import type { PlannerDay } from "./day-layout";
 import { addPlaceElementId } from "./day-panel";
+import { DayTimeline } from "./day-timeline";
 import { DeletePlaceDialog } from "./delete-place-dialog";
 import { EditPlaceDialog } from "./edit-place-dialog";
 import { stopElementId } from "./place-card";
@@ -35,6 +37,7 @@ export function PlannerBoard() {
   const trip = useTripStore((state) => state.trip);
   const deleteStop = useTripStore((state) => state.deleteStop);
   const dismissCustomTravelRemoved = useTripStore((state) => state.dismissCustomTravelRemoved);
+  const isWide = useMediaQuery("(min-width: 768px)");
   const [popUp, setPopUp] = useState<PopUp | null>(null);
 
   // Next.js can hide this page and show it again later, and then no pop-up should be open.
@@ -82,9 +85,12 @@ export function PlannerBoard() {
     focusAndShow(nextStopId ? stopElementId(nextStopId) : addPlaceElementId(day.id));
   }
 
+  // Only one of them, because both use the same element ids.
+  const DayLayout = isWide ? DayBoards : DayTimeline;
+
   return (
     <div className="flex flex-col gap-2.5">
-      <DayBoards
+      <DayLayout
         days={days}
         onAdd={({ day, name }, index) =>
           setPopUp({ kind: "add", position: { dayId: day.id, index }, dayName: name })
