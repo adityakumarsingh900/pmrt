@@ -180,5 +180,8 @@ export async function dragCard(
   await page.mouse.down();
   // In steps, as by hand. The first ones start the drag.
   await page.mouse.move(to.x, to.y, { steps: 12 });
-  if (release) await page.mouse.up();
+  if (!release) return;
+  await page.mouse.up();
+  // dnd-kit blocks clicks for 50 ms after a drop. With `page.clock` paused, the test must also move the clock on.
+  await page.waitForTimeout(100);
 }

@@ -53,6 +53,23 @@ function focusAndShow(elementId: string) {
   element?.scrollIntoView({ block: "nearest", inline: "center" });
 }
 
+/** Releasing the mouse after Escape is a click when it is over the same card, and that would open the card. */
+function ignoreClickOfCancelledDrag() {
+  const done = new AbortController();
+  const options = { capture: true, signal: done.signal };
+  window.addEventListener(
+    "click",
+    (event) => {
+      // 0 is a click by keyboard.
+      if (event.detail > 0) event.stopPropagation();
+      done.abort();
+    },
+    options,
+  );
+  // The mouse can also be released outside the window, and then the next press is a new one.
+  window.addEventListener("mousedown", () => done.abort(), options);
+}
+
 export function PlannerBoard() {
   const trip = useTripStore((state) => state.trip);
   const deleteStop = useTripStore((state) => state.deleteStop);
@@ -114,6 +131,7 @@ export function PlannerBoard() {
         accessibility={ACCESSIBILITY}
         autoScroll={AUTO_SCROLL}
         onDragEnd={dropCard}
+        onDragCancel={ignoreClickOfCancelledDrag}
       >
         {trip.days.map((day, index) => {
           const name = dayName(index);
