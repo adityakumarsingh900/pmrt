@@ -7,6 +7,7 @@ import type { Day } from "@/core/trip";
 import { dayParts, formatDay } from "@/lib/format-date";
 import { AddPlaceButton } from "./add-place-button";
 import { Connector } from "./connector";
+import { DropGap, DropRow, EmptyDayGap } from "./drop-targets";
 import { PlaceCard } from "./place-card";
 import { StayIndicator } from "./stay-indicator";
 
@@ -72,69 +73,88 @@ export function DayPanel({
         )}
         <StayIndicator dayId={day.id} stay={stay} onHotelAdded={scrollToLastPlace} />
       </div>
-      {day.stops.length > 0 ? (
-        <div
-          ref={rowRef}
-          role="group"
-          aria-label={`Places on ${name}`}
-          onFocus={showFocused}
-          // The corners match the panel's, or cards would stick out of them while scrolling.
-          // The scroll padding leaves room for the focus ring of a card at the edge.
-          className="flex min-w-0 flex-1 scroll-px-2 items-center overflow-x-auto rounded-b-panel py-3.5 pr-3.5 md:rounded-tr-panel md:rounded-bl-none"
-        >
-          <ol className="flex shrink-0">
-            {day.stops.map((stop, index) => {
-              const leg = legs.find(({ to }) => to.id === stop.id);
-              const addButton = (
-                <AddPlaceButton
-                  label={`Add a place before ${stop.label}`}
-                  onClick={() => onAdd(index)}
-                />
-              );
-              return (
-                <li key={stop.id} className="flex shrink-0 items-center">
-                  {leg ? (
-                    <Connector
-                      leg={leg}
-                      onEdit={() => onEditTravel(leg)}
-                      onAdd={() => onAdd(index)}
-                    >
-                      {addButton}
-                    </Connector>
-                  ) : (
-                    <div className="flex w-travel-gap shrink-0 justify-center">{addButton}</div>
-                  )}
-                  <PlaceCard
-                    stop={stop}
-                    onEdit={() => onEdit(stop.id)}
-                    onDelete={() => onDelete(stop.id)}
-                  />
-                </li>
-              );
-            })}
-          </ol>
-          <div className="shrink-0 px-2">
-            <AddPlaceButton
-              label="Add a place at the end"
-              onClick={() => onAdd(day.stops.length)}
-            />
-          </div>
-        </div>
-      ) : (
-        // As tall as a row with cards.
-        <div className="flex min-h-[150px] min-w-0 flex-1 items-center">
-          <button
-            id={addPlaceElementId(day.id)}
-            type="button"
-            onClick={() => onAdd(0)}
-            // The margin lines it up with the other days' first cards.
-            className="ml-travel-gap flex h-16 w-stop-card shrink-0 cursor-pointer items-center justify-center gap-2 rounded-card border border-dashed border-accent text-14 font-semibold text-accent hover:bg-ink/8 active:bg-ink/8"
+      <DropRow dayId={day.id}>
+        {day.stops.length > 0 ? (
+          <div
+            ref={rowRef}
+            role="group"
+            aria-label={`Places on ${name}`}
+            onFocus={showFocused}
+            // The corners match the panel's, or cards would stick out of them while scrolling.
+            // The scroll padding leaves room for the focus ring of a card at the edge.
+            className="flex min-w-0 flex-1 scroll-px-2 items-center overflow-x-auto rounded-b-panel py-3.5 pr-3.5 md:rounded-tr-panel md:rounded-bl-none"
           >
-            <PlusIcon />
-            Add a place
-          </button>
-        </div>
-      )}
+            <ol className="flex shrink-0">
+              {day.stops.map((stop, index) => {
+                const leg = legs.find(({ to }) => to.id === stop.id);
+                const addButton = (
+                  <AddPlaceButton
+                    label={`Add a place before ${stop.label}`}
+                    onClick={() => onAdd(index)}
+                  />
+                );
+                return (
+                  <li key={stop.id} className="flex shrink-0 items-center">
+                    {/* As wide on every day, so the cards line up. As tall as a card, like the drop line. */}
+                    <div className="relative flex h-[122px] w-travel-gap shrink-0 items-center justify-center">
+                      {leg ? (
+                        <Connector
+                          leg={leg}
+                          onEdit={() => onEditTravel(leg)}
+                          onAdd={() => onAdd(index)}
+                        >
+                          {addButton}
+                        </Connector>
+                      ) : (
+                        addButton
+                      )}
+                      <DropGap
+                        dayId={day.id}
+                        index={index}
+                        previousStopId={day.stops[index - 1]?.id}
+                        nextStopId={stop.id}
+                      />
+                    </div>
+                    <PlaceCard
+                      stop={stop}
+                      onEdit={() => onEdit(stop.id)}
+                      onDelete={() => onDelete(stop.id)}
+                    />
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="relative flex h-[122px] shrink-0 items-center px-2">
+              <AddPlaceButton
+                label="Add a place at the end"
+                onClick={() => onAdd(day.stops.length)}
+              />
+              <DropGap
+                dayId={day.id}
+                index={day.stops.length}
+                previousStopId={day.stops.at(-1)?.id}
+              />
+            </div>
+          </div>
+        ) : (
+          // As tall as a row with cards.
+          <div className="flex min-h-[150px] min-w-0 flex-1 items-center">
+            {/* The margin lines it up with the other days' first cards. */}
+            <div className="relative ml-travel-gap w-stop-card shrink-0">
+              <button
+                id={addPlaceElementId(day.id)}
+                type="button"
+                onClick={() => onAdd(0)}
+                className="flex h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-card border border-dashed border-accent text-14 font-semibold text-accent hover:bg-ink/8 active:bg-ink/8"
+              >
+                <PlusIcon />
+                Add a place
+              </button>
+              <EmptyDayGap dayId={day.id} />
+            </div>
+          </div>
+        )}
+      </DropRow>
     </Panel>
   );
 }
