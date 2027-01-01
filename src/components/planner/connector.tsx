@@ -17,7 +17,7 @@ type ConnectorProps = {
   children: ReactNode;
 };
 
-/** The travel between two cards. As wide as the empty gap, so cards line up from day to day. */
+/** The travel between two cards. It fills its parent, the gap between them. */
 export function Connector({ leg, onEdit, onAdd, children }: ConnectorProps) {
   const time = useLegTime(leg);
   const meters = time.kind === "known" ? time.meters : undefined;
@@ -34,10 +34,10 @@ export function Connector({ leg, onEdit, onAdd, children }: ConnectorProps) {
 
   const line = <span aria-hidden className="h-0.5 flex-1 rounded-full bg-line" />;
   return (
-    // As tall as a card, with equal rows, so the line is at the card's centre. Taller text grows upwards.
+    // Equal rows, so the line is at the cards' centre. Taller text grows upwards.
     <div
       style={{ anchorName }}
-      className="grid h-[122px] w-travel-gap shrink-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+      className="grid size-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)]"
     >
       {time.kind !== "samePlace" && (
         <>

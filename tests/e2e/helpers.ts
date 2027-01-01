@@ -157,3 +157,31 @@ export async function store(page: Page, text: string) {
     [TRIP_KEY, text],
   );
 }
+
+/** The middle of an element that is in view. */
+export async function centreOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("Not visible");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/**
+ * Drags a card with the mouse so that the pointer ends at `to`. Both must be in view.
+ * With `release: false` the mouse stays down, and the test ends the drag itself.
+ */
+export async function dragCard(
+  page: Page,
+  card: Locator,
+  to: { x: number; y: number },
+  { release = true } = {},
+) {
+  const from = await centreOf(card);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  // In steps, as by hand. The first ones start the drag.
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  if (!release) return;
+  await page.mouse.up();
+  // dnd-kit blocks clicks for 50 ms after a drop. With `page.clock` paused, the test must also move the clock on.
+  await page.waitForTimeout(100);
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useDraggable } from "@dnd-kit/core";
+import { memo } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { TrashIcon } from "@/components/ui/icons";
 import { PhotoCard } from "@/components/ui/photo-card";
@@ -20,17 +22,17 @@ type PlaceCardProps = {
 
 /** Shows the stop's own name, because the user may have changed it. */
 export function PlaceCard({ stop, onEdit, onDelete }: PlaceCardProps) {
-  const photo = usePlace(stop.placeId)?.photo;
+  // Without its `attributes`: they say that the keyboard can drag the card, and it cannot yet.
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: stop.id });
   return (
-    <PhotoCard
-      title={stop.label}
-      subtitle={stop.note?.trim()}
-      // The name is already on the card.
-      photo={photo && { src: photo.url, alt: "" }}
-      sizes="172px"
-      className="group h-[122px] w-stop-card shrink-0"
+    <div
+      ref={setNodeRef}
+      className={`group relative h-[122px] w-stop-card shrink-0 ${isDragging ? "opacity-40" : ""}`}
     >
+      <PlaceCardFace stop={stop} />
+      {/* Only this button starts a drag, so Delete does not. */}
       <button
+        {...listeners}
         id={stopElementId(stop.id)}
         type="button"
         aria-label={`Edit ${stop.label}`}
@@ -44,6 +46,24 @@ export function PlaceCard({ stop, onEdit, onDelete }: PlaceCardProps) {
           <TrashIcon />
         </IconButton>
       </div>
-    </PhotoCard>
+    </div>
   );
 }
+
+/**
+ * Only the look of a card, without buttons or ids, so a copy of it can follow the pointer. It fills its parent.
+ * Memoized, because dragging redraws every `PlaceCard` each time the drop target changes.
+ */
+export const PlaceCardFace = memo(function PlaceCardFace({ stop }: { stop: Stop }) {
+  const photo = usePlace(stop.placeId)?.photo;
+  return (
+    <PhotoCard
+      title={stop.label}
+      subtitle={stop.note?.trim()}
+      // The name is already on the card.
+      photo={photo && { src: photo.url, alt: "" }}
+      sizes="172px"
+      className="h-full"
+    />
+  );
+});

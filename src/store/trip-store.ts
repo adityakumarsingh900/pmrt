@@ -19,12 +19,15 @@ export type TripState = {
   routes: RouteResults;
   loadStatus: "pending" | "ready" | "invalid"; // "invalid": the saved trip could not be read
   saveStatus: "idle" | "saved" | "failed";
+  customTravelRemoved: boolean; // the latest change was a move that removed a custom commute
 
   /** Reads the saved trip. Only the first call has an effect. */
   load(): void;
   /** Replaces the current trip and clears undo. */
   createTrip(input: NewTrip): void;
   undo(): void;
+  /** Clears `customTravelRemoved` without changing the trip. */
+  dismissCustomTravelRemoved(): void;
 
   // Edits throw when no trip is open or the input is invalid. The trip is then unchanged.
   renameTrip(title: string): void;
@@ -43,6 +46,8 @@ export type TripState = {
 };
 
 type Dependencies = { storage: TripStorage; routeProvider: RouteProvider; createId: () => string };
+
+const commuteCount = (trip: TripDoc) => Object.keys(trip.commutes).length;
 
 export function createTripStore({ storage, routeProvider, createId }: Dependencies) {
   return createStore<TripState>()((set, get) => {
@@ -73,16 +78,21 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
       return trip;
     }
 
-    function show(trip: TripDoc, past: TripDoc[]) {
-      set({ trip, past, saveStatus: storage.save(trip) ? "saved" : "failed" });
+    function show(trip: TripDoc, past: TripDoc[], customTravelRemoved = false) {
+      set({ trip, past, customTravelRemoved, saveStatus: storage.save(trip) ? "saved" : "failed" });
       requestMissingRoutes();
     }
 
-    function commit(change: (trip: TripDoc) => TripDoc) {
+    function commit(change: (trip: TripDoc) => TripDoc, isMove = false) {
       const trip = openTrip();
       const next = change(trip);
-      if (next !== trip) show(next, [...get().past, trip].slice(-MAX_UNDO_STEPS));
+      if (next === trip) return;
+      const customTravelRemoved = isMove && commuteCount(next) < commuteCount(trip);
+      show(next, [...get().past, trip].slice(-MAX_UNDO_STEPS), customTravelRemoved);
     }
+
+    // A move never adds a custom commute, so a lower count means it removed one.
+    const commitMove = (change: (trip: TripDoc) => TripDoc) => commit(change, true);
 
     return {
       trip: null,
@@ -90,6 +100,7 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
       routes: {},
       loadStatus: "pending",
       saveStatus: "idle",
+      customTravelRemoved: false,
 
       load() {
         if (get().loadStatus !== "pending") return;
@@ -111,6 +122,7 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
         const previous = past.at(-1);
         if (previous) show(previous, past.slice(0, -1));
       },
+      dismissCustomTravelRemoved: () => set({ customTravelRemoved: false }),
 
       renameTrip: (title) => commit((trip) => renameTrip(trip, title)),
       addStop(position, details) {
@@ -120,9 +132,9 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
       },
       updateStop: (stopId, details) => commit((trip) => stops.updateStop(trip, stopId, details)),
       deleteStop: (stopId) => commit((trip) => stops.deleteStop(trip, stopId)),
-      moveStop: (stopId, position) => commit((trip) => stops.moveStop(trip, stopId, position)),
-      moveStopUp: (stopId) => commit((trip) => stops.moveStopUp(trip, stopId)),
-      moveStopDown: (stopId) => commit((trip) => stops.moveStopDown(trip, stopId)),
+      moveStop: (stopId, position) => commitMove((trip) => stops.moveStop(trip, stopId, position)),
+      moveStopUp: (stopId) => commitMove((trip) => stops.moveStopUp(trip, stopId)),
+      moveStopDown: (stopId) => commitMove((trip) => stops.moveStopDown(trip, stopId)),
       confirmStay: (stopId) => commit((trip) => stops.confirmStay(trip, stopId)),
       addPreviousHotel: (dayId) => commit((trip) => addPreviousHotel(trip, dayId, createId)),
       setCommute: (fromStopId, toStopId, commute) =>
