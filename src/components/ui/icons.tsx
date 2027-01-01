@@ -32,6 +32,12 @@ export function CloseIcon() {
   return <Icon path="M4.5 4.5l7 7M11.5 4.5l-7 7" />;
 }
 
+export function TrashIcon() {
+  return (
+    <Icon path="M3 4.5h10M6.3 4.5V2.8h3.4v1.7M4.3 4.5l.6 8.7h6.2l.6-8.7M6.8 7.2v3.3M9.2 7.2v3.3" />
+  );
+}
+
 export function UndoIcon() {
   return <Icon path="M6 3L3 6l3 3M3 6h6a4 4 0 0 1 0 8H7" />;
 }

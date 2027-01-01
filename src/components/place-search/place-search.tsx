@@ -19,6 +19,8 @@ type PlaceSearchProps = {
   errorId?: string;
   inputRef?: Ref<HTMLInputElement>;
   onSelect: (place: PlaceSuggestion) => void;
+  /** Called when the user types, but not when a pick fills in the field. */
+  onTextChange?: (text: string) => void;
 };
 
 /** Only for panels and cards. The results lie over whatever is below the field. */
@@ -31,6 +33,7 @@ export function PlaceSearch({
   errorId,
   inputRef,
   onSelect,
+  onTextChange,
 }: PlaceSearchProps) {
   const id = useId();
   const inputId = `${id}-input`;
@@ -112,6 +115,7 @@ export function PlaceSearch({
         onChange={(event) => {
           setText(event.target.value);
           startSearch(event.target.value);
+          onTextChange?.(event.target.value);
         }}
         onClick={() => setOpen(true)}
         onKeyDown={handleInputKeyDown}

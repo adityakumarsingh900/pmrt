@@ -216,6 +216,12 @@ describe("edits and undo", () => {
   });
 });
 
+test("addStop returns the id of the stop now at that position", () => {
+  const store = openSavedTrip();
+  const stopId = store.getState().addStop({ dayId: "day-1", index: 1 }, { label: "Cafe" });
+  expect(store.getState().trip?.days[0].stops[1]).toEqual({ id: stopId, label: "Cafe" });
+});
+
 test("shortening asks before moving stops, and one undo restores the trip", () => {
   const store = openSavedTrip();
   const before = store.getState();

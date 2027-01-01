@@ -170,6 +170,10 @@ const dayPanel = (page: Page, name: string) => page.getByRole("region", { name, 
 const row = (page: Page, day: string) =>
   page.getByRole("group", { name: `Places on ${day}`, exact: true });
 
+/** Shown only on a day without places. */
+const addFirstButtons = (within: Page | Locator) =>
+  within.getByRole("button", { name: "Add a place", exact: true });
+
 const PLANNED_DAYS = [
   {
     date: "Saturday 16 January",
@@ -190,7 +194,11 @@ test("each day shows its date and its places in order", async ({ page }) => {
   for (const { date, cards } of PLANNED_DAYS) {
     const panel = dayPanel(page, date);
     await expect(panel.getByRole("listitem")).toHaveText(cards);
-    await expect(panel.getByText("No places yet")).toHaveCount(cards.length === 0 ? 1 : 0);
+    await expect(addFirstButtons(panel)).toHaveCount(cards.length === 0 ? 1 : 0);
+    // One before each card and one after the last.
+    await expect(panel.getByRole("button", { name: /^Add a place (before|at the end)/ })).toHaveCount(
+      cards.length === 0 ? 0 : cards.length + 1,
+    );
     await expect(row(page, date)).toHaveCount(cards.length === 0 ? 0 : 1);
   }
   const heading = page.getByRole("heading", { name: "Saturday 16 January" });
@@ -213,15 +221,16 @@ test("a trip without a start date shows day numbers and no dates", async ({ page
   }
 });
 
-test("only the travel gap before the trip's first place has no line", async ({ page }) => {
+test("only the gap before the trip's first place has no line", async ({ page }) => {
   // The first day is empty, so the trip starts on day 2.
   const [first, ...others] = PLANNED_TRIP.days;
   await openPlanner(page, { ...PLANNED_TRIP, days: [{ id: "d0", stops: [] }, first, ...others] });
+  // Two in each gap, one on each side of the button.
   const lines = (day: string) => row(page, day).locator(".bg-line");
-  await expect(lines("Sunday 17 January")).toHaveCount(3);
-  await expect(lines("Monday 18 January")).toHaveCount(2);
+  await expect(lines("Sunday 17 January")).toHaveCount(6);
+  await expect(lines("Monday 18 January")).toHaveCount(4);
   // After an empty day.
-  await expect(lines("Thursday 21 January")).toHaveCount(2);
+  await expect(lines("Thursday 21 January")).toHaveCount(4);
 });
 
 test("a long row scrolls sideways, and the date and the page stay in place", async ({ page }) => {
@@ -250,13 +259,23 @@ test("the first places of the days line up", async ({ page }) => {
   expect(third.x).toBe(first.x);
 });
 
-test("a focused row scrolls with the right arrow key", async ({ page }) => {
+test("moving with Tab to a card outside the view scrolls it into view", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 720 });
   await openPlanner(page, PLANNED_TRIP);
   const firstRow = row(page, PLANNED_DAYS[0].date);
-  await firstRow.focus();
-  await expect(firstRow).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => firstRow.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  const card = (name: string) => firstRow.getByRole("button", { name: `Edit ${name}`, exact: true });
+  await expect(card("Sea View Hotel")).not.toBeInViewport();
+
+  await card("Goa Airport").focus();
+  for (const name of ["Baga Beach", "Fort Aguada", "Sea View Hotel"]) {
+    // On the way are the card's delete button and the button that adds a place after it.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(card(name)).toBeFocused();
+    await expect(card(name)).toBeInViewport({ ratio: 1 });
+  }
+  expect(await firstRow.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
 });
 
 const DAY_2 = PLANNED_DAYS[1].date;
@@ -265,6 +284,10 @@ const backButton = (page: Page, day: string) =>
   dayPanel(page, day).getByRole("button", { name: /^Back to/ });
 const stayHereButton = (page: Page, day: string) =>
   dayPanel(page, day).getByRole("button", { name: "I'm staying here", exact: true });
+
+/** The buttons of the Stay Indicator, without the ones that add, edit or delete a place. */
+const stayButtons = (within: Locator) =>
+  within.getByRole("button", { name: /^(?!Add a place|Edit |Delete )/ });
 
 /** The planned trip with other places on its first day. */
 const withFirstDay = (stops: Stop[]): TripDoc => ({
@@ -277,13 +300,13 @@ test("each day shows its stay", async ({ page }) => {
   const [day1, day2, day3, day4, day5] = PLANNED_DAYS.map(({ date }) => dayPanel(page, date));
   await expect(day1).toContainText("Staying at Sea View Hotel");
   await expect(day2).toContainText(HINT);
-  await expect(day2.getByRole("button")).toHaveText(["Back to Sea View Hotel", "I'm staying here"]);
+  await expect(stayButtons(day2)).toHaveText(["Back to Sea View Hotel", "I'm staying here"]);
   await expect(day3).toContainText("Staying at Palm Hostel");
   await expect(day4).toContainText("Still at Palm Hostel");
   // Its last card is not a hotel, but the final day has no night.
   await expect(day5).toContainText("Trip ends");
   await expect(page.getByText(HINT)).toHaveCount(1);
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(2);
+  await expect(stayButtons(page.getByRole("main"))).toHaveCount(2);
 });
 
 for (const { how, use } of [
@@ -300,7 +323,7 @@ for (const { how, use } of [
     const panel = dayPanel(page, DAY_2);
     await expect(panel.getByRole("listitem")).toHaveText(cards);
     await expect(page.locator(":focus")).toHaveText("Staying at Sea View Hotel");
-    await expect(panel.getByRole("button")).toHaveCount(0);
+    await expect(stayButtons(panel)).toHaveCount(0);
     await expect(row(page, DAY_2).getByText("Sea View Hotel")).toBeInViewport({ ratio: 1 });
     expect(await row(page, DAY_2).evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
 
@@ -315,7 +338,7 @@ for (const { how, use } of [
 
     const panel = dayPanel(page, DAY_2);
     await expect(page.locator(":focus")).toHaveText("Staying at Spice Farm");
-    await expect(panel.getByRole("button")).toHaveCount(0);
+    await expect(stayButtons(panel)).toHaveCount(0);
     await expect(panel.getByRole("listitem")).toHaveText(["Old Goa Church", "Spice Farm"]);
 
     await page.reload();
@@ -338,7 +361,7 @@ for (const { what, stops } of [
     await openPlanner(page, withFirstDay(stops));
     const panel = dayPanel(page, DAY_2);
     await expect(panel).toContainText(HINT);
-    await expect(panel.getByRole("button")).toHaveText(["I'm staying here"]);
+    await expect(stayButtons(panel)).toHaveText(["I'm staying here"]);
   });
 }
 
@@ -378,7 +401,7 @@ test("a new trip can be renamed, refreshed and continued from Home", async ({ pa
   await card("Goa").click();
   await submit.click();
   await expect(page).toHaveURL("/planner");
-  await expect(page.getByText("No places yet")).toHaveCount(3);
+  await expect(addFirstButtons(page)).toHaveCount(3);
 
   await nameField(page).fill("Beach week");
   await page.keyboard.press("Enter");
@@ -388,13 +411,13 @@ test("a new trip can be renamed, refreshed and continued from Home", async ({ pa
 
   await page.reload();
   await expect(nameField(page)).toHaveValue("Beach week");
-  await expect(page.getByText("No places yet")).toHaveCount(3);
+  await expect(addFirstButtons(page)).toHaveCount(3);
 
   await page.goto("/");
   await page.getByRole("link", { name: "Continue planning" }).click();
   await expect(page).toHaveURL("/planner");
   await expect(nameField(page)).toHaveValue("Beach week");
-  await expect(page.getByText("No places yet")).toHaveCount(3);
+  await expect(addFirstButtons(page)).toHaveCount(3);
   expect(await savedTrip(page)).toEqual(renamed);
 });
 
@@ -451,11 +474,26 @@ test("a place on several days shows its photo on each", async ({ page }) => {
   }
 });
 
-test("no clock times on the planner or the dashboard", async ({ page }) => {
+test("no clock times on the planner, its pop-ups or the dashboard", async ({ page }) => {
   const clockTime = /\b\d{1,2}:\d{2}\b|\b\d{1,2}\s?(am|pm)\b/i;
   await openPlanner(page, PLANNED_TRIP);
   await expect(page.getByText("Garden table")).toBeVisible();
   expect(await page.locator("body").innerText()).not.toMatch(clockTime);
+
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Edit Garden table" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Note" })).toBeVisible();
+  expect(await dialog.innerText()).not.toMatch(clockTime);
+  await dialog.press("Escape");
+
+  await page.getByRole("button", { name: "Add a place before Garden table" }).click();
+  await dialog.getByRole("combobox").fill("Hampi");
+  const result = dialog.getByRole("option", { name: "Hampi" }).first();
+  await expect(result).toBeVisible();
+  expect(await dialog.innerText()).not.toMatch(clockTime);
+  await result.click();
+  await expect(dialog.getByRole("button", { name: "Add place" })).not.toHaveAttribute("aria-busy");
+  expect(await dialog.innerText()).not.toMatch(clockTime);
 
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 2 })).toBeVisible();

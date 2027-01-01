@@ -1,3 +1,5 @@
+"use client";
+
 import { PlaceCard } from "@/components/planner/place-card";
 import type { Stop } from "@/core/trip";
 
@@ -40,7 +42,7 @@ export function PlaceCardDemos() {
     <div className="flex flex-wrap gap-4">
       {EXAMPLES.map(({ label, stop }) => (
         <div key={stop.id} role="group" aria-label={label}>
-          <PlaceCard stop={stop} />
+          <PlaceCard stop={stop} onEdit={() => {}} onDelete={() => {}} />
         </div>
       ))}
     </div>

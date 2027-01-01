@@ -1,30 +1,58 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type FocusEvent, type ReactNode } from "react";
+import { PlusIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
 import type { DayStay } from "@/core/stays";
 import type { Day } from "@/core/trip";
 import { dayParts, formatDay } from "@/lib/format-date";
+import { AddPlaceButton } from "./add-place-button";
 import { PlaceCard } from "./place-card";
 import { StayIndicator } from "./stay-indicator";
 
+/** For moving focus to an empty day's "Add a place" button. */
+export function addPlaceElementId(dayId: string): string {
+  return `add-place-${dayId}`;
+}
+
 type DayPanelProps = {
   day: Day;
-  dayNumber: number;
+  /** Such as "Saturday 16 January", or "Day 1" when the trip has no start date. */
+  name: string;
   /** YYYY-MM-DD, absent when the trip has no start date. */
   date?: string;
   stay: DayStay;
   /** Whether the trip's first place is on this day. Nothing leads to that place. */
   startsTrip: boolean;
+  /** Gets the position for the new place: 0 is before the first card. */
+  onAdd: (index: number) => void;
+  onEdit: (stopId: string) => void;
+  onDelete: (stopId: string) => void;
 };
 
-export function DayPanel({ day, dayNumber, date, stay, startsTrip }: DayPanelProps) {
+export function DayPanel({
+  day,
+  name,
+  date,
+  stay,
+  startsTrip,
+  onAdd,
+  onEdit,
+  onDelete,
+}: DayPanelProps) {
   const headingId = useId();
   const rowRef = useRef<HTMLDivElement>(null);
-  const name = date ? formatDay(date) : `Day ${dayNumber}`;
 
   function scrollToLastPlace() {
     const row = rowRef.current;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     row?.scrollTo({ left: row.scrollWidth, behavior: reducedMotion ? "instant" : "smooth" });
+  }
+
+  /** Browsers leave a control that is partly in view where it is. */
+  function showFocused({ target }: FocusEvent<HTMLElement>) {
+    // Only for the keyboard: moving a card while the mouse is down on it could lose the click.
+    if (target.matches(":focus-visible")) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   }
 
   return (
@@ -45,25 +73,49 @@ export function DayPanel({ day, dayNumber, date, stay, startsTrip }: DayPanelPro
           ref={rowRef}
           role="group"
           aria-label={`Places on ${name}`}
-          // The cards have no controls, so the row takes focus to scroll by keyboard.
-          tabIndex={0}
+          onFocus={showFocused}
           // The corners match the panel's, or cards would stick out of them while scrolling.
-          className="flex min-w-0 flex-1 items-center overflow-x-auto rounded-b-panel py-3.5 pr-3.5 md:rounded-tr-panel md:rounded-bl-none"
+          // The scroll padding leaves room for the focus ring of a card at the edge.
+          className="flex min-w-0 flex-1 scroll-px-2 items-center overflow-x-auto rounded-b-panel py-3.5 pr-3.5 md:rounded-tr-panel md:rounded-bl-none"
         >
           <ol className="flex shrink-0">
             {day.stops.map((stop, index) => (
               <li key={stop.id} className="flex shrink-0 items-center">
-                <TravelGap hasLine={index > 0 || !startsTrip} />
-                <PlaceCard stop={stop} />
+                <TravelGap hasLine={index > 0 || !startsTrip}>
+                  <AddPlaceButton
+                    label={`Add a place before ${stop.label}`}
+                    onClick={() => onAdd(index)}
+                  />
+                </TravelGap>
+                <PlaceCard
+                  stop={stop}
+                  onEdit={() => onEdit(stop.id)}
+                  onDelete={() => onDelete(stop.id)}
+                />
               </li>
             ))}
           </ol>
+          <div className="shrink-0 px-2">
+            <AddPlaceButton
+              label="Add a place at the end"
+              onClick={() => onAdd(day.stops.length)}
+            />
+          </div>
         </div>
       ) : (
         // As tall as a row with cards.
-        <p className="flex min-h-[150px] min-w-0 flex-1 items-center px-4.5 text-14 text-ink-soft md:pl-0">
-          No places yet
-        </p>
+        <div className="flex min-h-[150px] min-w-0 flex-1 items-center">
+          <button
+            id={addPlaceElementId(day.id)}
+            type="button"
+            onClick={() => onAdd(0)}
+            // The margin lines it up with the other days' first cards.
+            className="ml-travel-gap flex h-16 w-stop-card shrink-0 cursor-pointer items-center justify-center gap-2 rounded-card border border-dashed border-accent text-14 font-semibold text-accent hover:bg-ink/8 active:bg-ink/8"
+          >
+            <PlusIcon />
+            Add a place
+          </button>
+        </div>
       )}
     </Panel>
   );
@@ -88,10 +140,13 @@ function DateHeading({ id, date }: { id: string; date: string }) {
 }
 
 /** Before every card, also without a line, so cards line up from day to day. */
-function TravelGap({ hasLine }: { hasLine: boolean }) {
+function TravelGap({ hasLine, children }: { hasLine: boolean; children: ReactNode }) {
+  const line = hasLine && <span aria-hidden className="h-0.5 flex-1 rounded-full bg-line" />;
   return (
-    <div aria-hidden className="w-travel-gap shrink-0 px-1.5">
-      {hasLine && <div className="h-0.5 rounded-full bg-line" />}
+    <div className="flex w-travel-gap shrink-0 items-center justify-center gap-1.5 px-1.5">
+      {line}
+      {children}
+      {line}
     </div>
   );
 }

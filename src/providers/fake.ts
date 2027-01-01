@@ -52,7 +52,8 @@ export const fakePlaceProvider: PlaceProvider = {
   },
 
   async getPlace(placeId, { signal } = {}) {
-    await wait(FAKE_DELAY_MS, signal);
+    await wait(placeId === SLOW_PLACE_ID ? FAKE_SLOW_DELAY_MS : FAKE_DELAY_MS, signal);
+    if (placeId === FAILING_PLACE_ID) throw new Error("Fake place failure");
     return findPlace(placeId);
   },
 };

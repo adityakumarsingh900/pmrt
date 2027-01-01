@@ -28,7 +28,8 @@ export type TripState = {
 
   // Edits throw when no trip is open or the input is invalid. The trip is then unchanged.
   renameTrip(title: string): void;
-  addStop(position: StopPosition, details: StopDetails): void;
+  /** Returns the new stop's id. */
+  addStop(position: StopPosition, details: StopDetails): string;
   updateStop(stopId: string, details: StopDetails): void;
   deleteStop(stopId: string): void;
   moveStop(stopId: string, position: StopPosition): void;
@@ -112,7 +113,11 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
       },
 
       renameTrip: (title) => commit((trip) => renameTrip(trip, title)),
-      addStop: (position, details) => commit((trip) => stops.addStop(trip, position, details, createId)),
+      addStop(position, details) {
+        const stopId = createId();
+        commit((trip) => stops.addStop(trip, position, details, () => stopId));
+        return stopId;
+      },
       updateStop: (stopId, details) => commit((trip) => stops.updateStop(trip, stopId, details)),
       deleteStop: (stopId) => commit((trip) => stops.deleteStop(trip, stopId)),
       moveStop: (stopId, position) => commit((trip) => stops.moveStop(trip, stopId, position)),
