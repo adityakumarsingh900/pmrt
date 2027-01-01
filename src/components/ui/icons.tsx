@@ -38,6 +38,10 @@ export function TrashIcon() {
   );
 }
 
+export function PencilIcon() {
+  return <Icon path="M3 13l.7-2.9 7-7a1.5 1.5 0 0 1 2.2 2.2l-7 7zM9.5 4.3l2.2 2.2" />;
+}
+
 export function UndoIcon() {
   return <Icon path="M6 3L3 6l3 3M3 6h6a4 4 0 0 1 0 8H7" />;
 }

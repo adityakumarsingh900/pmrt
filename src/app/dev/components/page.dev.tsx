@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ButtonDemos } from "./button-demos";
+import { CommuteFormDemos } from "./commute-form-demos";
 import { DialogDemos } from "./dialog-demos";
 import { PhotoCardDemos } from "./photo-card-demos";
 import { PlaceCardDemos } from "./place-card-demos";
@@ -140,6 +141,11 @@ export default function ComponentsPage() {
       <section>
         <h2 className="mb-4 text-24 font-semibold">Place form</h2>
         <PlaceFormDemos />
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-24 font-semibold">Commute form</h2>
+        <CommuteFormDemos />
       </section>
 
       <section>
