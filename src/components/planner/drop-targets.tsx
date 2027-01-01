@@ -35,7 +35,8 @@ export function DropGap({ dayId, index, previousStopId, nextStopId }: DropGapPro
   const { setNodeRef, isOver, active } = useDroppable({ id, data });
   const showLine = isOver && active?.id !== previousStopId && active?.id !== nextStopId;
   return (
-    <div ref={setNodeRef} className="pointer-events-none absolute inset-0 flex justify-center">
+    // Above the copy of the dragged card, which dnd-kit puts at z-index 999.
+    <div ref={setNodeRef} className="pointer-events-none absolute inset-0 z-1000 flex justify-center">
       {showLine && (
         // The white edge keeps it clear over the connector.
         <div data-drop-line className="w-1 rounded-full bg-accent ring-2 ring-card" />
@@ -49,10 +50,11 @@ export function EmptyDayGap({ dayId }: { dayId: string }) {
   const data: GapData = { dayId, index: 0 };
   const { setNodeRef, isOver } = useDroppable({ id: `gap-end-${dayId}`, data });
   return (
+    // Above the copy of the dragged card, like the line.
     <div
       ref={setNodeRef}
       data-drop-line={isOver || undefined}
-      className={`pointer-events-none absolute inset-0 rounded-card ${
+      className={`pointer-events-none absolute inset-0 z-1000 rounded-card ${
         isOver ? "border-2 border-accent bg-accent/15" : ""
       }`}
     />

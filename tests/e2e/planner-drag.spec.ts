@@ -151,6 +151,30 @@ test("a line marks the gap under the pointer, as tall as a card", async ({ page 
   await expect(dropLine(page)).toHaveCount(0);
 });
 
+test("the line and the empty day's highlight show above the dragged card", async ({ page }) => {
+  await openPlanner(page);
+  // The markers ignore the pointer, so `elementFromPoint` would skip them.
+  await page.addStyleTag({ content: "[data-drop-line] { pointer-events: auto !important; }" });
+  const expectMarkerOnTop = async ({ x, y }: { x: number; y: number }) => {
+    await expect(dropLine(page)).toHaveCount(1);
+    const onTop = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.matches("[data-drop-line]"),
+      [x, y],
+    );
+    expect(onTop).toBe(true);
+  };
+
+  const gap = await centreOf(gapBefore(page, "Fort Aguada"));
+  await dragCard(page, card(page, "Goa Airport"), gap, { release: false });
+  await expectMarkerOnTop(gap);
+  await page.mouse.up();
+
+  const emptyDay = await centreOf(dayPanel(page, DAY_4).getByRole("button", { name: "Add a place" }));
+  await dragCard(page, card(page, "Goa Airport"), emptyDay, { release: false });
+  await expectMarkerOnTop(emptyDay);
+  await page.mouse.up();
+});
+
 test("no line shows in the gaps beside the dragged card", async ({ page }) => {
   await openPlanner(page);
   await dragCard(page, card(page, "Baga Beach"), await centreOf(gapBefore(page, "Goa Airport")), {
