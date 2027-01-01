@@ -331,7 +331,9 @@ test("on a touch screen, one tap opens the travel details with both actions", as
   await openPlanner(page);
   const connector = travel(page, DAY_1, "Fort Aguada");
   await expect(connector).toHaveAccessibleName(DRIVE_TO_FORT);
-  await connector.tap();
+  // At the bottom of the button, where the time is and the `+` is close.
+  const { width, height } = await boxOf(connector);
+  await connector.tap({ position: { x: width / 2, y: height - 3 } });
   await expect(details(page)).toBeInViewport({ ratio: 1 });
   await expect(preview(page)).toHaveCount(0);
   await expect(details(page).getByRole("button", { name: "Change travel" })).toBeVisible();
