@@ -1,6 +1,16 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
-import type { TripDoc } from "../../src/core/trip";
-import { collectErrors, placeCards, PLANNED_TRIP, savedTrip, store } from "./helpers";
+import type { Stop, TripDoc } from "../../src/core/trip";
+import { FAKE_SLOW_DELAY_MS } from "../../src/providers/fake";
+import { FAILING_PLACE_ID, NO_ROUTE_PLACE_ID } from "../../src/providers/fake-places";
+import {
+  collectErrors,
+  horizontalOverflow,
+  longTrip,
+  placeCards,
+  PLANNED_TRIP,
+  savedTrip,
+  store,
+} from "./helpers";
 
 let errors: string[];
 
@@ -340,3 +350,253 @@ test("on a touch screen, one tap opens the travel details with both actions", as
   await expect(details(page).getByRole("button", { name: "Add a place here" })).toBeVisible();
   await context.close();
 });
+
+/** Opens the pop-up and finds a place. The caller adds it. */
+async function findPlace(page: Page, day: string, before: string, place: string) {
+  await dayPanel(page, day)
+    .getByRole("button", { name: `Add a place before ${before}`, exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: `Add a place to ${day}`, exact: true });
+  await dialog.getByRole("combobox", { name: "Search for a place" }).fill(place);
+  await dialog.getByRole("option", { name: place }).first().click();
+  return dialog.getByRole("button", { name: "Add place", exact: true });
+}
+
+async function rename(page: Page, day: string, label: string, next: string) {
+  await dayPanel(page, day).getByRole("button", { name: `Edit ${label}`, exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit place", exact: true });
+  await dialog.getByRole("textbox", { name: "Name" }).fill(next);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/** The space before a card, with its connector. */
+const gapBefore = (page: Page, day: string, label: string) =>
+  dayPanel(page, day)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: `Edit ${label}`, exact: true }) })
+    .locator(".w-travel-gap");
+
+const allTravel = (page: Page) => page.getByRole("button", { name: /^Travel from / });
+const calculating = (page: Page) =>
+  page.getByRole("button", { name: /^Travel from .*calculating$/ });
+const names = (buttons: Locator) =>
+  buttons.evaluateAll((elements) => elements.map((element) => element.getAttribute("aria-label")));
+
+/** The planned trip with other places on its first day. */
+const withFirstDay = (stops: Stop[]): TripDoc => ({
+  ...PLANNED_TRIP,
+  days: PLANNED_TRIP.days.map((day, index) => (index === 0 ? { ...day, stops } : day)),
+});
+
+const BAGA: Stop = { id: "baga", placeId: "fake-baga-beach", label: "Baga Beach" };
+const FORT: Stop = { id: "fort", placeId: "fake-fort-aguada", label: "Fort Aguada" };
+
+test("only the connectors of a new slow place load, and cards can be edited meanwhile", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openPlanner(page);
+  await expect(allTravel(page)).toHaveCount(9);
+  await expect(calculating(page)).toHaveCount(0);
+  const before = await names(allTravel(page));
+  const split = before.findIndex((name) => name?.includes("from Old Goa Church to Spice Farm"));
+
+  const addPlace = await findPlace(page, DAY_2, "Spice Farm", "Slow Lighthouse");
+  await expect(addPlace).not.toHaveAttribute("aria-busy", { timeout: FAKE_SLOW_DELAY_MS + 5000 });
+  // The routes stay slow until the test moves the clock on.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await addPlace.click();
+  await expect(calculating(page)).toHaveCount(2);
+  expect(await names(allTravel(page))).toEqual(
+    before.toSpliced(
+      split,
+      1,
+      "Travel from Old Goa Church to Slow Lighthouse: calculating",
+      "Travel from Slow Lighthouse to Spice Farm: calculating",
+    ),
+  );
+
+  await rename(page, DAY_2, "Slow Lighthouse", "Old lighthouse");
+  await expect(placeCards(dayPanel(page, DAY_2))).toHaveText([
+    "Old Goa Church",
+    "Old lighthouse",
+    "Spice Farm",
+  ]);
+  await expect(calculating(page)).toHaveCount(2);
+
+  await page.clock.runFor(FAKE_SLOW_DELAY_MS);
+  await expect(calculating(page)).toHaveCount(0);
+  await expect(travel(page, DAY_2, "Old lighthouse")).toHaveAccessibleName(/: Drive, .* min, .* km$/);
+  await expect(travel(page, DAY_2, "Spice Farm")).toHaveAccessibleName(/: Drive, .* min, .* km$/);
+});
+
+for (const { what, placeId, label } of [
+  { what: "fail", placeId: FAILING_PLACE_ID, label: "Broken Bridge" },
+  { what: "do not exist", placeId: NO_ROUTE_PLACE_ID, label: "Remote Island" },
+]) {
+  test(`routes that ${what} take a typed duration and do not block editing`, async ({ page }) => {
+    await openPlanner(page, withFirstDay([BAGA, { id: "bad", placeId, label }, FORT]));
+    const connector = travel(page, DAY_1, label);
+    await expect(connector).toHaveText("Add travel time");
+    await expect(travel(page, DAY_1, "Fort Aguada")).toHaveText("Add travel time");
+
+    const { dialog, save } = await openTravel(page, connector);
+    await expect(dialog.getByRole("radio", { name: "Custom" })).toBeChecked();
+    await dialog.getByRole("textbox", { name: "Minutes" }).fill("40");
+    await save.click();
+    await expect(connector).toHaveText("40 min");
+
+    await rename(page, DAY_1, "Baga Beach", "Beach");
+    await (await findPlace(page, DAY_1, "Fort Aguada", "Spice Farm")).click();
+    const cards = placeCards(dayPanel(page, DAY_1));
+    await expect(cards).toHaveText(["Beach", label, "Spice Farm", "Fort Aguada"]);
+    await expect(travel(page, DAY_1, "Spice Farm")).toHaveText("Add travel time");
+    await expect(travel(page, DAY_1, "Fort Aguada")).toHaveAccessibleName(/ min, .* km$/);
+
+    await cards.last().hover();
+    await dayPanel(page, DAY_1).getByRole("button", { name: "Delete Fort Aguada" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(cards).toHaveText(["Beach", label, "Spice Farm"]);
+
+    await page.reload();
+    await expect(cards).toHaveText(["Beach", label, "Spice Farm"]);
+    await expect(connector).toHaveText("40 min");
+  });
+}
+
+test("a custom label shows without a time until a duration is added", async ({ page }) => {
+  await openPlanner(page);
+  const connector = travel(page, DAY_1, "Fort Aguada");
+  const gap = gapBefore(page, DAY_1, "Fort Aguada");
+  await expect(gap).toContainText("7.4 km");
+
+  let popUp = await openTravel(page, connector);
+  await popUp.dialog.getByRole("radio", { name: "Custom" }).check();
+  await popUp.dialog.getByRole("textbox", { name: "Label" }).fill("Overnight ferry");
+  await popUp.save.click();
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(connector).toHaveAccessibleName(
+      "Travel from Baga Beach to Fort Aguada: Overnight ferry",
+    );
+    // The gap's whole text, so there is no time and no distance.
+    await expect(gap).toHaveText("Overnight ferry");
+    await expect(connector.locator("svg")).toHaveCount(0);
+  }
+
+  popUp = await openTravel(page, connector);
+  await expect(popUp.dialog.getByRole("textbox", { name: "Label" })).toHaveValue("Overnight ferry");
+  await popUp.dialog.getByRole("textbox", { name: "Hours" }).fill("12");
+  await popUp.save.click();
+  await expect(connector).toHaveAccessibleName(
+    "Travel from Baga Beach to Fort Aguada: Overnight ferry, 12 hr",
+  );
+  await expect(connector.getByText("Overnight ferry", { exact: true })).toBeVisible();
+  await expect(connector.getByText("12 hr", { exact: true })).toBeVisible();
+});
+
+test("a duration without a label replaces the route and shows only the time", async ({ page }) => {
+  await openPlanner(page);
+  const connector = travel(page, DAY_1, "Fort Aguada");
+  await expect(connector).toHaveAccessibleName(DRIVE_TO_FORT);
+  const { dialog, save } = await openTravel(page, connector);
+  await dialog.getByRole("radio", { name: "Custom" }).check();
+  await dialog.getByRole("textbox", { name: "Minutes" }).fill("50");
+  await save.click();
+  await expect(connector).toHaveAccessibleName("Travel from Baga Beach to Fort Aguada: 50 min");
+  await expect(gapBefore(page, DAY_1, "Fort Aguada")).toHaveText("50 min");
+  await expect(connector.locator("svg")).toHaveCount(0);
+});
+
+test("a place added before the trip's first place gives that one a connector", async ({ page }) => {
+  await openPlanner(page);
+  await (await findPlace(page, DAY_1, "Goa Airport", "Hampi")).click();
+  await expect(placeCards(dayPanel(page, DAY_1)).first()).toHaveText("Hampi");
+  await expect(travel(page, DAY_1, "Goa Airport")).toHaveAccessibleName(
+    /^Travel from Hampi to Goa Airport: Drive, .* min, .* km$/,
+  );
+  await expect(travel(page, DAY_1, "Hampi")).toHaveCount(0);
+});
+
+test("two cards of one place show no travel, only the add button", async ({ page }) => {
+  await openPlanner(page, withFirstDay([BAGA, { ...BAGA, id: "sunset", label: "Sunset spot" }, FORT]));
+  await expect(travel(page, DAY_1, "Fort Aguada")).toHaveAccessibleName(/ min, .* km$/);
+  const gap = gapBefore(page, DAY_1, "Sunset spot");
+  await expect(gap.getByRole("button")).toHaveCount(1);
+  await expect(gap.getByRole("button", { name: "Add a place before Sunset spot" })).toBeVisible();
+  await expect(gap).toHaveText("");
+});
+
+test("a place added in the middle of a customized leg removes the customization", async ({
+  page,
+}) => {
+  const commute = { mode: "WALK" as const, customLabel: "Beach path", customMinutes: 90 };
+  await openPlanner(page, {
+    ...PLANNED_TRIP,
+    commutes: { "fake-baga-beach:fake-fort-aguada": commute },
+  });
+  await expect(travel(page, DAY_1, "Fort Aguada")).toHaveAccessibleName(/: Beach path, 1 hr 30 min$/);
+  await (await findPlace(page, DAY_1, "Fort Aguada", "Spice Farm")).click();
+  await expect(travel(page, DAY_1, "Spice Farm")).toHaveAccessibleName(
+    /^Travel from Baga Beach to Spice Farm: Drive, .* min, .* km$/,
+  );
+  await expect(travel(page, DAY_1, "Fort Aguada")).toHaveAccessibleName(
+    /^Travel from Spice Farm to Fort Aguada: Drive, .* min, .* km$/,
+  );
+  expect((await savedTrip(page)).commutes).toEqual({});
+});
+
+test("each way to travel gives its own time", async ({ page }) => {
+  await openPlanner(page);
+  const connector = travel(page, DAY_1, "Fort Aguada");
+  await expect(connector).toHaveAccessibleName(DRIVE_TO_FORT);
+  for (const { mode, time } of [
+    { mode: "Transit", time: "18 min" },
+    { mode: "Walk", time: "1 hr 29 min" },
+    { mode: "Bike", time: "30 min" },
+    { mode: "Drive", time: "11 min" },
+  ]) {
+    const { dialog, save } = await openTravel(page, connector);
+    await dialog.getByRole("radio", { name: mode }).check();
+    await save.click();
+    await expect(connector).toHaveAccessibleName(
+      `Travel from Baga Beach to Fort Aguada: ${mode}, ${time}, 7.4 km`,
+    );
+    await expect(connector).toHaveText(time);
+  }
+});
+
+test("every connector of a 30-day trip stops loading", async ({ page }) => {
+  await openPlanner(page, longTrip());
+  // Every place but the first. No two neighbours are the same place.
+  await expect(allTravel(page)).toHaveCount(299);
+  await expect(calculating(page)).toHaveCount(0, { timeout: FAKE_SLOW_DELAY_MS + 10_000 });
+  await expect(allTravel(page)).toHaveCount(299);
+  expect(await horizontalOverflow(page)).toBe(0);
+});
+
+for (const { what, open, popUp } of [
+  { what: "travel details are", open: openDetails, popUp: details },
+  { what: "travel pop-up is", open: openTravel, popUp: (page: Page) => page.getByRole("dialog") },
+]) {
+  test(`open ${what} gone after visiting the dashboard`, async ({ page }) => {
+    await openPlanner(page);
+    // Leaves with Forward, because a click on a link would close the details first.
+    await page.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Dashboard" }).click();
+    await expect(page).toHaveURL("/dashboard");
+    await page.goBack();
+    await expect(page).toHaveURL("/planner");
+
+    const connector = travel(page, DAY_1, "Fort Aguada");
+    await open(page, connector);
+    await expect(popUp(page)).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL("/dashboard");
+    await expect(popUp(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL("/planner");
+    await expect(connector).toBeVisible();
+    await expect(popUp(page)).toHaveCount(0);
+  });
+}

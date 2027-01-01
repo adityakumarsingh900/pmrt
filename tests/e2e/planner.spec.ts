@@ -481,9 +481,23 @@ test("no clock times on the planner, its pop-ups or the dashboard", async ({ pag
   const clockTime = /\b\d{1,2}:\d{2}\b|\b\d{1,2}\s?(am|pm)\b/i;
   await openPlanner(page, PLANNED_TRIP);
   await expect(page.getByText("Garden table")).toBeVisible();
+  const connector = page.getByRole("button", { name: /^Travel from Baga Beach to Fort Aguada/ });
+  await expect(connector).toHaveAccessibleName(/ min, .* km$/);
+  await expect(page.getByRole("button", { name: /^Travel from .*calculating$/ })).toHaveCount(0);
   expect(await page.locator("body").innerText()).not.toMatch(clockTime);
 
+  await connector.click();
+  const details = page.getByRole("group", { name: /^Travel from / });
+  await expect(details).toContainText("11 min");
+  expect(await details.innerText()).not.toMatch(clockTime);
+
   const dialog = page.getByRole("dialog");
+  await details.getByRole("button", { name: "Change travel" }).click();
+  await dialog.getByRole("radio", { name: "Custom" }).check();
+  await expect(dialog.getByRole("textbox", { name: "Hours" })).toBeVisible();
+  expect(await dialog.innerText()).not.toMatch(clockTime);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
   await page.getByRole("button", { name: "Edit Garden table" }).click();
   await expect(dialog.getByRole("textbox", { name: "Note" })).toBeVisible();
   expect(await dialog.innerText()).not.toMatch(clockTime);
