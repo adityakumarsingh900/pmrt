@@ -459,6 +459,8 @@ test("the message closes after the next change", async ({ page }) => {
   await openPlanner(page, FERRY_TRIP);
   await pauseClock(page);
   await moveFort(page);
+  // dnd-kit clears text selections for 50 ms after a drop, which would disturb typing.
+  await page.clock.runFor(100);
   await expect(message(page)).toBeVisible();
   const name = page.getByRole("textbox", { name: "Trip name" });
   await name.fill("Beach week");
