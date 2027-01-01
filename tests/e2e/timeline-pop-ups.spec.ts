@@ -180,7 +180,11 @@ test("the travel pop-up fits above the keyboard, also with its reset button", as
   await button(page, "Change travel").tap();
   const dialog = page.getByRole("dialog", { name: "Change travel" });
   await setVisible(page, KEYBOARD);
-  await expectFits(dialog, KEYBOARD, ["Reset to Drive", "Cancel", "Save"]);
+  const footer = ["Reset to Drive", "Cancel", "Save"];
+  await expectFits(dialog, KEYBOARD, footer);
+  await setVisible(page, NO_KEYBOARD);
+  await expectFits(dialog, NO_KEYBOARD, footer);
+  await setVisible(page, KEYBOARD);
   for (const label of ["Label", "Hours", "Minutes"]) {
     await dialog.getByRole("textbox", { name: label }).focus();
     await expectShown(dialog.getByRole("textbox", { name: label }), KEYBOARD);

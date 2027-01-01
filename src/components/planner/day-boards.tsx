@@ -14,6 +14,7 @@ import type { DayLayoutProps } from "./day-layout";
 import { DayPanel } from "./day-panel";
 import { DraggedCard } from "./dragged-card";
 import { nearestGap, type GapData } from "./gap-collision";
+import { TravelRemovedMessage } from "./travel-removed-message";
 
 // dnd-kit's own texts read out ids and describe keyboard dragging, which does not exist yet.
 const SILENT: Announcements = {
@@ -80,6 +81,7 @@ export function DayBoards({ days, onAdd, onEdit, onDelete, onEditTravel }: DayLa
         />
       ))}
       <DraggedCard />
+      <TravelRemovedMessage />
     </DndContext>
   );
 }

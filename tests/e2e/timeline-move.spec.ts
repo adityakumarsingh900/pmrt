@@ -163,8 +163,6 @@ for (const { what, name, day, first, second } of [
 ]) {
   test(`two taps at the same point move the same card twice: ${what}`, async ({ page }) => {
     await openPlanner(page);
-    // The cards grow when their photos arrive, all at the same time.
-    await expect(page.getByRole("main").getByRole("listitem").locator("img")).toHaveCount(9);
     const pressed = button(page, name);
     await pressed.evaluate((element) => element.scrollIntoView({ block: "center" }));
     const point = await centreOf(pressed);
@@ -227,6 +225,35 @@ test("a move that removes a custom commute says so, and its undo restores both",
   await expect(travel(page, DAY_1, "Fort Aguada")).toContainText("Ferry");
   expect(await savedTrip(page)).toEqual(trip);
 });
+
+for (const { where, block } of [
+  { where: "bottom", block: "end" },
+  { where: "top", block: "start" },
+] as const) {
+  test(`at the ${where} of the screen, the message about removed travel does not get the second tap`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await openPlanner(page, {
+      ...PLANNED_TRIP,
+      commutes: { "fake-fort-aguada:fake-sea-view-hotel": { mode: "WALK" } },
+    });
+    const pressed = moveUp(page, "Sea View Hotel");
+    await pressed.evaluate((element, at) => {
+      element.scrollIntoView({ block: at });
+      // Away from the edge, where the message is.
+      window.scrollBy(0, at === "end" ? 20 : -20);
+    }, block);
+    const point = await centreOf(pressed);
+    await page.touchscreen.tap(point.x, point.y);
+    const message = page.getByRole("status").filter({ hasText: "Custom travel removed" });
+    await expect(message).toBeInViewport({ ratio: 1 });
+
+    await page.touchscreen.tap(point.x, point.y);
+    await expectPlaces(page, DAY_1, ["Goa Airport", "Sea View Hotel", "Baga Beach", "Fort Aguada"]);
+    await expect(pressed).toBeFocused();
+  });
+}
 
 for (const width of [360, 390]) {
   test(`the card's three buttons fit a ${width} px screen`, async ({ page }) => {

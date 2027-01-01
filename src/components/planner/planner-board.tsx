@@ -20,7 +20,6 @@ import { DayTimeline } from "./day-timeline";
 import { DeletePlaceDialog } from "./delete-place-dialog";
 import { EditPlaceDialog } from "./edit-place-dialog";
 import { stopElementId } from "./place-card";
-import { TravelRemovedMessage } from "./travel-removed-message";
 
 type PopUp =
   | { kind: "add"; position: StopPosition; dayName: string }
@@ -132,7 +131,6 @@ export function PlannerBoard() {
           onClose={() => setPopUp(null)}
         />
       )}
-      <TravelRemovedMessage />
     </div>
   );
 }

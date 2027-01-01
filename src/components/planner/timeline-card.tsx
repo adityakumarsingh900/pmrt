@@ -39,7 +39,10 @@ export function TimelineCard({
   return (
     // On narrow phones the controls go below the name, which would otherwise have no room.
     <Card className="relative flex flex-col gap-1 p-2.5 min-[390px]:flex-row min-[390px]:items-center min-[390px]:gap-2">
-      <div className="flex min-w-0 items-center gap-2.5 min-[390px]:flex-1">
+      {/* As high as the photo from the start, so the page does not move when photos arrive. */}
+      <div
+        className={`flex min-w-0 items-center gap-2.5 min-[390px]:flex-1 ${stop.placeId ? "min-h-15" : ""}`}
+      >
         {photoUrl && photoUrl !== failedUrl && (
           <span className="relative size-15 shrink-0 overflow-hidden rounded-button">
             <Image

@@ -7,8 +7,13 @@ import { useTripStore } from "@/store/use-trip-store";
 
 export const MESSAGE_MS = 8000;
 
+type TravelRemovedMessageProps = {
+  /** For when the message would cover the button that was just pressed. */
+  atTop?: boolean;
+};
+
 /** Shown after a move that removed a custom commute, until the next change to the trip. */
-export function TravelRemovedMessage() {
+export function TravelRemovedMessage({ atTop = false }: TravelRemovedMessageProps) {
   const trip = useTripStore((state) => state.trip);
   const shown = useTripStore((state) => state.customTravelRemoved);
   const undo = useTripStore((state) => state.undo);
@@ -47,7 +52,9 @@ export function TravelRemovedMessage() {
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
-      className={`fixed inset-x-4 bottom-4 z-10 mx-auto flex w-fit items-center gap-2 text-14 text-ink ${
+      className={`fixed inset-x-4 z-10 mx-auto flex w-fit items-center gap-2 text-14 text-ink ${
+        atTop ? "top-4" : "bottom-4"
+      } ${
         shown ? "rounded-card bg-card py-2 pr-2 pl-4 shadow-card" : ""
       }`}
     >

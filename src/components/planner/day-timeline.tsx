@@ -5,6 +5,14 @@ import { currentTrip, useTripStore } from "@/store/use-trip-store";
 import type { DayLayoutProps } from "./day-layout";
 import { moveButtonId, type MoveDirection } from "./timeline-card";
 import { TimelineDay } from "./timeline-day";
+import { TravelRemovedMessage } from "./travel-removed-message";
+
+type LastMove = {
+  trip: TripDoc | null;
+  text: string;
+  /** Whether the pressed button is in the lower half of the screen. */
+  isLow: boolean;
+};
 
 /** The phone layout: the cards of each day below each other, with Move buttons instead of dragging. */
 export function DayTimeline({ days, onAdd, onEdit, onDelete, onEditTravel }: DayLayoutProps) {
@@ -12,7 +20,7 @@ export function DayTimeline({ days, onAdd, onEdit, onDelete, onEditTravel }: Day
   const moveStopUp = useTripStore((state) => state.moveStopUp);
   const moveStopDown = useTripStore((state) => state.moveStopDown);
   // With the trip it is about, so the text goes away at the next change.
-  const [lastMove, setLastMove] = useState<{ trip: TripDoc | null; text: string } | null>(null);
+  const [lastMove, setLastMove] = useState<LastMove | null>(null);
 
   // Next.js can hide this page and show it again later, and then the move is old news.
   useEffect(() => () => setLastMove(null), []);
@@ -36,7 +44,11 @@ export function DayTimeline({ days, onAdd, onEdit, onDelete, onEditTravel }: Day
       if (direction === "up") moveStopUp(stopId);
       else moveStopDown(stopId);
       const movedTrip = currentTrip();
-      setLastMove({ trip: movedTrip, text: describeMove(movedTrip, stopId) });
+      setLastMove({
+        trip: movedTrip,
+        text: describeMove(movedTrip, stopId),
+        isLow: topBefore > window.innerHeight / 2,
+      });
     });
     // Looked up again, because a card that changes day is a new element.
     const button = document.getElementById(buttonId);
@@ -63,6 +75,8 @@ export function DayTimeline({ days, onAdd, onEdit, onDelete, onEditTravel }: Day
           onEditTravel={onEditTravel}
         />
       ))}
+      {/* Away from the pressed button, or a quick second tap would hit the message's Undo. */}
+      <TravelRemovedMessage atTop={lastMove?.isLow} />
     </>
   );
 }

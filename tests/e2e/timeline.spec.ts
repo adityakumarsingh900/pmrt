@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { Stop, TripDoc } from "../../src/core/trip";
+import { FAKE_DELAY_MS } from "../../src/providers/fake";
 import { NO_ROUTE_PLACE_ID } from "../../src/providers/fake-places";
 import {
   collectErrors,
@@ -349,6 +350,24 @@ test("a card whose photo does not load shows its name at the start", async ({ pa
   // The browser reports the blocked photo.
   errors = errors.filter((text) => !text.includes("Failed to load resource"));
 });
+
+for (const width of [360, 412]) {
+  test(`photos that arrive late do not move the page at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    // Time stands still, so the photos wait for the test.
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
+    await openPlanner(page);
+    const photos = page.getByRole("listitem").locator("img");
+    await expect(cards(page, DAY_5)).toHaveCount(2);
+    await expect(photos).toHaveCount(0);
+    const pageHeight = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const before = await pageHeight();
+    await page.clock.runFor(FAKE_DELAY_MS);
+    await expect(photos).toHaveCount(9);
+    expect(await pageHeight()).toBe(before);
+  });
+}
 
 test("the board shows from 768 px, and resizing keeps an open pop-up and its text", async ({
   page,
