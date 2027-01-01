@@ -49,7 +49,7 @@ export async function lightestPixelBehind(page: Page, text: Locator) {
   return { r, g, b, alpha: 1 };
 }
 
-const TODAY = "2026-12-29T12:00:00Z";
+export const TODAY = "2026-12-29T12:00:00Z";
 
 export async function openHome(page: Page, now = TODAY) {
   await page.clock.setFixedTime(new Date(now));

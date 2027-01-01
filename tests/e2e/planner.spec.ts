@@ -37,7 +37,8 @@ test("the header shows the name, destination, length and save status", async ({ 
   await expect(nameField(page)).toHaveValue("Goa and Hampi");
   await expect(title(page, "Goa and Hampi")).toBeVisible();
   const header = page.getByRole("banner");
-  await expect(header.getByText("Goa, 5 days", { exact: true })).toBeVisible();
+  await expect(header.getByText("Goa,", { exact: true })).toBeVisible();
+  await expect(header.getByText("16 to 20 January, 5 days", { exact: true })).toBeVisible();
   await expect(header.getByRole("status")).toHaveText("Saved on this device");
 });
 
