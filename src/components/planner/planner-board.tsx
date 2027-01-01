@@ -16,6 +16,7 @@ import { addPlaceElementId, DayPanel } from "./day-panel";
 import { DeletePlaceDialog } from "./delete-place-dialog";
 import { EditPlaceDialog } from "./edit-place-dialog";
 import { stopElementId } from "./place-card";
+import { TravelRemovedMessage } from "./travel-removed-message";
 
 type PopUp =
   | { kind: "add"; position: StopPosition; dayName: string }
@@ -31,10 +32,13 @@ function focusAndShow(elementId: string) {
 export function PlannerBoard() {
   const trip = useTripStore((state) => state.trip);
   const deleteStop = useTripStore((state) => state.deleteStop);
+  const dismissCustomTravelRemoved = useTripStore((state) => state.dismissCustomTravelRemoved);
   const [popUp, setPopUp] = useState<PopUp | null>(null);
 
   // Next.js can hide this page and show it again later, and then no pop-up should be open.
   useEffect(() => () => setPopUp(null), []);
+  // Not in the message itself: development mode runs effects twice, which would dismiss it at once.
+  useEffect(() => () => dismissCustomTravelRemoved(), [dismissCustomTravelRemoved]);
 
   if (!trip) return null;
 
@@ -125,6 +129,7 @@ export function PlannerBoard() {
           onClose={() => setPopUp(null)}
         />
       )}
+      <TravelRemovedMessage />
     </div>
   );
 }
