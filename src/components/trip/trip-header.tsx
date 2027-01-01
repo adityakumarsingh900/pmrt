@@ -8,6 +8,7 @@ import { tripTitle } from "@/core/trip-title";
 import { formatTripSummary } from "@/lib/format-date";
 import { useTripStore } from "@/store/use-trip-store";
 import { TripNameField } from "./trip-name-field";
+import { UndoButton } from "./undo-button";
 
 const VIEWS = [
   { href: "/planner", label: "Planner" },
@@ -20,7 +21,7 @@ export function TripHeader({ trip }: { trip: TripDoc }) {
 
   return (
     <header className="flex flex-wrap items-center gap-x-6 gap-y-3 py-4">
-      <div className="min-w-0 flex-[1_1_260px]">
+      <div className="min-w-0 flex-[1_1_300px]">
         <h1 className="sr-only">{tripTitle(trip)}</h1>
         <TripNameField trip={trip} />
         <p className="text-14 wrap-anywhere text-on-backdrop-soft">
@@ -39,20 +40,25 @@ export function TripHeader({ trip }: { trip: TripDoc }) {
           </Link>
         ))}
       </nav>
-      {/* Always in the page, because screen readers can miss a status that arrives with its text. */}
-      <p
-        role="status"
-        className="flex flex-[1_1_260px] items-center gap-1.5 text-14 text-on-backdrop-soft md:justify-end"
-      >
-        {saveFailed ? (
-          "Couldn't save on this device"
-        ) : (
-          <>
-            <CheckIcon />
-            Saved on this device
-          </>
-        )}
-      </p>
+      {/* As wide as the name's side, so the view switch stays in place without the Undo button. */}
+      <div className="flex flex-[1_1_300px] items-center gap-4">
+        {/* The dashboard is read-only. */}
+        {pathname === "/planner" && <UndoButton />}
+        {/* Always in the page, because screen readers can miss a status that arrives with its text. */}
+        <p
+          role="status"
+          className="flex flex-1 items-center gap-1.5 text-14 text-on-backdrop-soft md:justify-end"
+        >
+          {saveFailed ? (
+            "Couldn't save on this device"
+          ) : (
+            <>
+              <CheckIcon />
+              Saved on this device
+            </>
+          )}
+        </p>
+      </div>
     </header>
   );
 }
