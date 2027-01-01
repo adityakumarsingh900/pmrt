@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { TripDoc } from "../../src/core/trip";
-import { collectErrors, PLANNED_TRIP, store } from "./helpers";
+import { collectErrors, PLANNED_TRIP, savedTrip, store } from "./helpers";
 
 let errors: string[];
 
@@ -108,4 +108,89 @@ test("a long custom label is cut off and stays between the cards", async ({ page
   const card = await boxOf(dayPanel(page, DAY_2).locator(".w-stop-card").first());
   expect(box.x).toBeGreaterThanOrEqual(row.x);
   expect(box.x + box.width).toBeLessThanOrEqual(card.x);
+});
+
+async function openTravel(page: Page, connector: Locator) {
+  await connector.click();
+  const dialog = page.getByRole("dialog", { name: "Change travel" });
+  await expect(dialog).toBeVisible();
+  const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+  return { dialog, save: button("Save"), reset: button("Reset to Drive"), clear: button("Clear"), button };
+}
+
+const DRIVE_TO_FORT = "Travel from Baga Beach to Fort Aguada: Drive, 11 min, 7.4 km";
+const WALK_TO_FORT = /^Travel from Baga Beach to Fort Aguada: Walk, .* min, .* km$/;
+
+test("changing the mode changes the time, and resetting brings the first time back", async ({
+  page,
+}) => {
+  await openPlanner(page);
+  const connector = travel(page, DAY_1, "Fort Aguada");
+  await expect(connector).toHaveAccessibleName(DRIVE_TO_FORT);
+
+  let popUp = await openTravel(page, connector);
+  await expect(popUp.dialog.getByText("From Baga Beach to Fort Aguada")).toBeVisible();
+  await expect(popUp.dialog.getByRole("radio", { name: "Drive" })).toBeChecked();
+  await expect(popUp.reset).toHaveCount(0);
+  await expect(popUp.clear).toHaveCount(0);
+  await popUp.dialog.getByRole("radio", { name: "Walk" }).check();
+  await popUp.save.click();
+  await expect(popUp.dialog).toHaveCount(0);
+  await expect(connector).toBeFocused();
+  await expect(connector).toHaveAccessibleName(WALK_TO_FORT);
+  await expect(connector).not.toHaveText("11 min");
+  const walkTime = await connector.innerText();
+  expect((await savedTrip(page)).commutes).toEqual({
+    "fake-baga-beach:fake-fort-aguada": { mode: "WALK" },
+  });
+
+  await page.reload();
+  await expect(connector).toHaveAccessibleName(WALK_TO_FORT);
+  await expect(connector).toHaveText(walkTime);
+
+  popUp = await openTravel(page, connector);
+  await expect(popUp.dialog.getByRole("radio", { name: "Walk" })).toBeChecked();
+  await popUp.reset.click();
+  await expect(popUp.dialog).toHaveCount(0);
+  await expect(connector).toHaveAccessibleName(DRIVE_TO_FORT);
+  expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+});
+
+test("closing the travel pop-up without saving changes nothing", async ({ page }) => {
+  await openPlanner(page);
+  const connector = travel(page, DAY_1, "Fort Aguada");
+  for (const close of ["Cancel", "Close", "Escape"]) {
+    const { dialog, button } = await openTravel(page, connector);
+    // The choice from the last time is gone too.
+    await expect(dialog.getByRole("radio", { name: "Drive" })).toBeChecked();
+    await dialog.getByRole("radio", { name: "Walk" }).check();
+    if (close === "Escape") await page.keyboard.press("Escape");
+    else await button(close).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(connector).toHaveAccessibleName(DRIVE_TO_FORT);
+    expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
+  }
+});
+
+test("travel to a custom card takes a typed duration, which can be cleared", async ({ page }) => {
+  await openPlanner(page);
+  const connector = travel(page, DAY_5, "Garden table");
+  await expect(connector).toHaveText("Add travel time");
+
+  let popUp = await openTravel(page, connector);
+  await expect(popUp.dialog.getByRole("radio")).toHaveCount(0);
+  await expect(popUp.clear).toHaveCount(0);
+  await popUp.dialog.getByRole("textbox", { name: "Minutes" }).fill("25");
+  await popUp.save.click();
+  await expect(connector).toHaveText("25 min");
+  expect((await savedTrip(page)).commutes).toEqual({
+    "fake-stone-temple:garden-table": { mode: "DRIVE", customMinutes: 25 },
+  });
+
+  popUp = await openTravel(page, connector);
+  await expect(popUp.dialog.getByRole("textbox", { name: "Minutes" })).toHaveValue("25");
+  await expect(popUp.reset).toHaveCount(0);
+  await popUp.clear.click();
+  await expect(connector).toHaveText("Add travel time");
+  expect(await savedTrip(page)).toEqual(PLANNED_TRIP);
 });
