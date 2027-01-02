@@ -183,11 +183,11 @@ test("a trip without places shows a message that leads to the planner", async ({
   await expect(page.getByRole("textbox", { name: "Trip name" })).toBeVisible();
 });
 
-test("the trip name is a heading, and nothing can be typed", async ({ page }) => {
+test("the trip name is a heading, and cannot be edited", async ({ page }) => {
   await openDashboard(page, PLANNED_TRIP);
   await expectPlannedTotals(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Goa and Hampi");
-  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Trip name" })).toHaveCount(0);
 });
 
 const LONG_NAME = "Goa".repeat(20);

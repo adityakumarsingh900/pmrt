@@ -2,7 +2,10 @@ import type { ComponentProps } from "react";
 import { FieldFrame, type FieldProps } from "./field-frame";
 
 /** Only for panels and cards: the error is too dark to read on the backdrop. */
-type TextAreaProps = ComponentProps<"textarea"> & FieldProps;
+type TextAreaProps = ComponentProps<"textarea"> &
+  Omit<FieldProps, "label"> &
+  // A heading that already names the field can take the place of the label.
+  ({ label: string } | { label?: undefined; "aria-labelledby": string });
 
 /** Like TextField, for text that may contain line breaks. */
 export function TextArea({
