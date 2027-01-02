@@ -3,12 +3,10 @@ import type { Commute, Stop, TripDoc } from "../../src/core/trip";
 import { FAKE_DELAY_MS, FAKE_SLOW_DELAY_MS } from "../../src/providers/fake";
 import { SLOW_PLACE_ID } from "../../src/providers/fake-places";
 import {
-  centreOf,
   collectErrors,
-  dragCard,
   horizontalOverflow,
   longTrip,
-  placeCards,
+  moveHotelToDay2,
   PLANNED_TRIP,
   SAVED_TRIP,
   store,
@@ -187,22 +185,6 @@ test("the travel times match the planner's", async ({ page }) => {
   // Such as "Travel from A to B: day commute, Drive, 26 min, 17 km".
   expect(names.map((name) => name.replace(/^.*(Drive, [^,]+),.*$/, "$1"))).toEqual(onDashboard);
 });
-
-/** Moves the last card of day 1 to the start of day 2, by drag on desktop and by button on mobile. */
-async function moveHotelToDay2(page: Page) {
-  const moveDown = page.getByRole("button", { name: "Move down Sea View Hotel", exact: true });
-  const edit = page.getByRole("button", { name: "Edit Sea View Hotel", exact: true });
-  await expect(edit).toBeVisible();
-  if (await moveDown.isVisible()) {
-    await moveDown.click();
-  } else {
-    const gap = page.getByRole("button", { name: "Add a place before Old Goa Church" });
-    await dragCard(page, placeCards(page).filter({ has: edit }), await centreOf(gap));
-  }
-  await expect(
-    page.getByRole("region", { name: DAY_2, exact: true }).getByRole("button", { name: /^Edit / }),
-  ).toHaveCount(3);
-}
 
 test("moving a card in the planner updates both days", async ({ page, isMobile }) => {
   // Both days are in view, and away from the edges where a drag scrolls.
