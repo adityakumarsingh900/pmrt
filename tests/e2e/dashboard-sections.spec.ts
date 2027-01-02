@@ -11,6 +11,7 @@ import {
   savedTrip,
   store,
   TODAY,
+  WEEKDAY_OR_MONTH,
 } from "./helpers";
 
 let errors: string[];
@@ -135,7 +136,7 @@ test("a move in the planner shows in every section, and Undo restores them all",
   await expectSections(page, BEFORE);
 
   await view(page, "Planner").click();
-  await moveHotelToDay2(page);
+  await moveHotelToDay2(page, "Sunday 17 January");
   await view(page, "Dashboard").click();
   await expectSections(page, AFTER);
 
@@ -164,9 +165,6 @@ test("a refresh keeps every section, and the saved trip gets no new fields", asy
   await expect(notes(page)).toHaveValue("Carry cash");
   expect(await savedTrip(page)).toStrictEqual(expected);
 });
-
-const WEEKDAY_OR_MONTH =
-  /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\b/i;
 
 test("a trip without a start date shows no weekday or month", async ({ page }) => {
   await openDashboard(page, { ...fullTrip(), startDate: undefined });
@@ -227,6 +225,7 @@ test("Tab reaches every control in reading order, and skips the stays and the jo
   const expected = [
     "Planner",
     "Dashboard",
+    "Print / PDF",
     ...BEFORE.needsALook,
     "Reset list",
     ...categories.flatMap((category) => [
@@ -257,7 +256,7 @@ test("every control is big enough to tap", async ({ page, isMobile }) => {
       height: element.getBoundingClientRect().height,
     })),
   );
-  // 2 views, 3 items to look at, the reset, 12 items with a remove button, 6 "Add item" and the notes.
-  expect(sizes).toHaveLength(2 + 3 + 1 + 2 * 12 + 6 + 1);
+  // 2 views, the print button, 3 items to look at, the reset, 12 items with a remove button, 6 "Add item" and the notes.
+  expect(sizes).toHaveLength(2 + 1 + 3 + 1 + 2 * 12 + 6 + 1);
   expect(sizes.filter(({ height }) => height < 44)).toEqual([]);
 });

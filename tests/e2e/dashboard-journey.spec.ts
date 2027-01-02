@@ -68,7 +68,10 @@ type ExpectedDay = {
 async function expectDay(page: Page, name: string, { stops: lines, total, stay }: ExpectedDay) {
   await expect(stops(page, name)).toHaveCount(lines.length);
   for (const [index, texts] of lines.entries()) {
-    await expect(stops(page, name).nth(index).getByRole("paragraph")).toHaveText(texts);
+    // The rendered text, without what shows only on paper.
+    await expect(stops(page, name).nth(index).getByRole("paragraph")).toHaveText(texts, {
+      useInnerText: true,
+    });
   }
   const [header, , footer] = await day(page, name).locator("> *").all();
   // Without the heading, only the pace and the travel are left.
@@ -193,7 +196,7 @@ test("moving a card in the planner updates both days", async ({ page, isMobile }
   await expect(day(page, DAY_1)).toContainText("52 min travel");
 
   await view(page, "Planner").click();
-  await moveHotelToDay2(page);
+  await moveHotelToDay2(page, DAY_2);
   await view(page, "Dashboard").click();
   await expectDay(page, DAY_1, {
     stops: [["Goa Airport"], ["Drive, 32 min", "Baga Beach"], ["Drive, 11 min", "Fort Aguada"]],

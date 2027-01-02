@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test";
 import {
+  addMainFlowPlaces,
   collectErrors,
   expectPlanAfterMove,
   expectPlanBeforeMove,
-  MAIN_FLOW_DAYS,
-  MAIN_FLOW_PLACES,
   openHome,
   savedTrip,
 } from "./helpers";
@@ -18,18 +17,7 @@ test("a trip from Home keeps its places, travel and stays after Move down and a 
   await home.submit.tap();
   await expect(page).toHaveURL("/planner");
 
-  const dialog = page.getByRole("dialog");
-  for (const [index, places] of MAIN_FLOW_PLACES.entries()) {
-    for (const place of places) {
-      await page
-        .getByRole("button", { name: `Add stop to ${MAIN_FLOW_DAYS[index]}`, exact: true })
-        .tap();
-      await dialog.getByRole("combobox").fill(place);
-      await dialog.getByRole("option", { name: place }).first().tap();
-      await dialog.getByRole("button", { name: "Add place", exact: true }).tap();
-      await expect(page.getByRole("button", { name: `Edit ${place}`, exact: true })).toBeFocused();
-    }
-  }
+  await addMainFlowPlaces(page, true);
   await expectPlanBeforeMove(page);
 
   await page.getByRole("button", { name: "Move down Sea View Hotel", exact: true }).tap();

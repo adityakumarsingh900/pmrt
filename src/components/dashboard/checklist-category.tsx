@@ -48,7 +48,9 @@ export function ChecklistCategory({
   }
 
   return (
-    <fieldset className="min-w-0 wrap-anywhere">
+    <fieldset
+      className={`min-w-0 wrap-anywhere print:break-inside-avoid ${items.length === 0 ? "print:hidden" : ""}`}
+    >
       <legend className="text-14 text-ink-soft">{category}</legend>
       {items.map((item) => (
         <ChecklistRow key={item.id} item={item} onRemove={() => removeItem(item.id)} />
@@ -77,13 +79,14 @@ function ChecklistRow({ item, onRemove }: { item: ChecklistItem; onRemove: () =>
 
   return (
     <div className="group flex items-center gap-1">
-      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1 text-16">
+      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1 text-16 print:min-h-0 print:gap-2 print:py-0.5 print:text-14">
         <input
           id={checkboxId(item.id)}
           type="checkbox"
           checked={item.done}
           onChange={(event) => setItemDone(item.id, event.target.checked)}
-          className="size-5 shrink-0 cursor-pointer accent-accent"
+          // Browsers can leave out the fill on paper, and the white tick with it.
+          className="size-5 shrink-0 cursor-pointer accent-accent print:size-4 print:[print-color-adjust:exact]"
         />
         <span className="min-w-0">{item.label}</span>
       </label>
@@ -124,7 +127,7 @@ function AddItemForm({ fieldId, category, onClose }: AddItemFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-1 flex flex-col gap-2">
+    <form onSubmit={handleSubmit} className="mt-1 flex flex-col gap-2 print:hidden">
       <TextField
         id={fieldId}
         label="New item"

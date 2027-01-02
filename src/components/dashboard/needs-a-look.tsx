@@ -33,7 +33,7 @@ export function NeedsALook() {
   if (items.length === 0) return null;
 
   return (
-    <Panel as="section" aria-labelledby={headingId} className="p-4 lg:px-7 lg:pt-4.5 lg:pb-5.5">
+    <Panel as="section" aria-labelledby={headingId} className="p-4 lg:px-7 lg:pt-4.5 lg:pb-5.5 print:hidden">
       <h2 id={headingId} className="text-18 font-semibold">
         Needs a look
       </h2>

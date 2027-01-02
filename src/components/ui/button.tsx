@@ -41,7 +41,7 @@ export function Button({
       {...(loading && { "aria-disabled": true, "aria-busy": true })}
       type={type}
       onClick={loading ? ignoreClick : onClick}
-      className={`${BUTTON_SHAPE} ${CONTROL} ${COLOURS[variant]} ${loading ? "enabled:cursor-progress" : hover} ${className}`}
+      className={`print:hidden ${BUTTON_SHAPE} ${CONTROL} ${COLOURS[variant]} ${loading ? "enabled:cursor-progress" : hover} ${className}`}
     >
       {loading && <Spinner />}
       {children}
