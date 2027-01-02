@@ -4,6 +4,7 @@ import { useTripStore } from "@/store/use-trip-store";
 import { EmptyDashboard } from "./empty-dashboard";
 import { NeedsALook } from "./needs-a-look";
 import { StatStrip } from "./stat-strip";
+import { StaysSection } from "./stays-section";
 
 /** Each section reads its own data, so an arriving route does not redraw the whole dashboard. */
 export function DashboardView() {
@@ -19,6 +20,7 @@ export function DashboardView() {
         <StatStrip />
         <NeedsALook />
       </div>
+      <StaysSection />
     </div>
   );
 }

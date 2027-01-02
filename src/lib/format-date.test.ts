@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayName, dayParts, formatDay, formatTripRange, formatTripSummary } from "./format-date";
+import { dayName, dayParts, formatDay, formatStayRange, formatTripRange, formatTripSummary } from "./format-date";
 
 describe("dayParts", () => {
   it("splits a date into its weekday, day and month", () => {
@@ -51,5 +51,17 @@ describe("formatTripSummary", () => {
     ["for 1 day without a date", null, 1, "1 day"],
   ])("shows a trip %s", (_, startDate, dayCount, expected) => {
     expect(formatTripSummary(startDate, dayCount)).toBe(expected);
+  });
+});
+
+describe("formatStayRange", () => {
+  it.each([
+    ["in one month", "2027-01-16", 0, 2, "16 to 18 January"],
+    ["later in the trip", "2027-01-16", 2, 4, "18 to 20 January"],
+    ["across months", "2027-01-30", 0, 3, "30 January to 2 February"],
+    ["across years", "2026-12-30", 1, 2, "31 December to 1 January"],
+    ["without a date", undefined, 0, 2, "Day 1 to Day 3"],
+  ])("shows a stay %s", (_, startDate, fromDay, toDay, expected) => {
+    expect(formatStayRange(startDate, fromDay, toDay)).toBe(expected);
   });
 });

@@ -16,6 +16,8 @@
   --color-accent: #0a558f;
   --color-on-accent: #ffffff;
   --color-accent-soft: #d2e4f2;
+  /* Tells a stay from its neighbour in the stays bar. */
+  --color-accent-light: #2a6a9c;
   /* Dividers only. Too faint for the edge of a control. */
   --color-line: #a9bfd0;
   --color-field-line: #3f566a;

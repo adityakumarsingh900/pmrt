@@ -19,6 +19,7 @@ const surfaces = {
   card: token("card"),
   "accent-soft": token("accent-soft"),
   accent: token("accent"),
+  "accent-light": token("accent-light"),
   danger: token("danger"),
   backdrop: token("backdrop"),
   "backdrop-light": token("backdrop-light"),
@@ -60,7 +61,7 @@ describe("theme contrast", () => {
     ...pairs(["ink", "ink-soft", "accent", "danger"], ["card", "accent-soft", ...panels]),
     ...pairs(["accent", "ink-soft"], hoveredPanels),
     ...pairs(["on-backdrop", "on-backdrop-soft"], backdrops),
-    ...pairs(["on-accent"], ["accent", "danger"]),
+    ...pairs(["on-accent"], ["accent", "accent-light", "danger"]),
   ])("text: %s on %s is at least 4.5:1", (name, surface) => {
     expect(contrast(token(name), surfaces[surface])).toBeGreaterThanOrEqual(4.5);
   });
