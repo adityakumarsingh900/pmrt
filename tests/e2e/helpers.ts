@@ -186,6 +186,22 @@ export async function dragCard(
   await page.waitForTimeout(100);
 }
 
+/** On the planner with `PLANNED_TRIP`: moves the last card of day 1 to the start of day 2, by drag on desktop and by button on mobile. */
+export async function moveHotelToDay2(page: Page) {
+  const moveDown = page.getByRole("button", { name: "Move down Sea View Hotel", exact: true });
+  const edit = page.getByRole("button", { name: "Edit Sea View Hotel", exact: true });
+  await expect(edit).toBeVisible();
+  if (await moveDown.isVisible()) {
+    await moveDown.click();
+  } else {
+    const gap = page.getByRole("button", { name: "Add a place before Old Goa Church" });
+    await dragCard(page, placeCards(page).filter({ has: edit }), await centreOf(gap));
+  }
+  await expect(
+    page.getByRole("region", { name: "Sunday 17 January", exact: true }).getByRole("button", { name: /^Edit / }),
+  ).toHaveCount(3);
+}
+
 /** The days of the trip that the main flow tests create on Home with its suggested date and length. */
 export const MAIN_FLOW_DAYS = ["Wednesday 30 December", "Thursday 31 December", "Friday 1 January"];
 

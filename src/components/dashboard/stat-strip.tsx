@@ -1,10 +1,13 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { Panel } from "@/components/ui/panel";
 import { Spinner } from "@/components/ui/spinner";
 import type { DayTravel } from "@/core/legs";
-import type { TripStats } from "@/core/trip-stats";
+import { tripStats } from "@/core/trip-stats";
 import { formatMissingTimes, unitFor } from "@/lib/format-stats";
 import { formatMinutes } from "@/lib/format-travel";
+import { useTripStore } from "@/store/use-trip-store";
 
 const LABEL = "text-14 text-ink-soft";
 const VALUE = "mt-0.5 text-24 font-semibold lg:text-36";
@@ -13,8 +16,14 @@ const UNIT = "text-15 lg:text-18";
 const LEFT_DIVIDER = "border-l border-line pl-4 lg:pl-7";
 
 /** One row from `lg`, where the longest travel time fits beside the other totals. */
-export function StatStrip({ stats }: { stats: TripStats }) {
-  const { days, nights, stays, stops, travel } = stats;
+export function StatStrip() {
+  // Not the whole trip, or every change to the notes or the checklist would redraw the strip.
+  const tripDays = useTripStore((state) => state.trip?.days);
+  const commutes = useTripStore((state) => state.trip?.commutes);
+  const routes = useTripStore((state) => state.routes);
+  if (!tripDays || !commutes) return null;
+
+  const { days, nights, stays, stops, travel } = tripStats({ days: tripDays, commutes }, routes);
   const { value, detail } = travelText(travel);
 
   return (

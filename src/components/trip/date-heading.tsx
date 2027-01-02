@@ -6,21 +6,25 @@ type DateHeadingProps = {
   name: string;
   /** YYYY-MM-DD, absent when the trip has no start date. */
   date?: string;
+  as?: "h2" | "h3";
+  /** -1 lets code move focus to the heading. */
+  tabIndex?: number;
 };
 
-export function DateHeading({ id, name, date }: DateHeadingProps) {
+export function DateHeading({ id, name, date, as: Heading = "h2", tabIndex }: DateHeadingProps) {
   if (!date) {
     return (
-      <h2 id={id} className="text-32 font-semibold">
+      <Heading id={id} tabIndex={tabIndex} className="text-32 font-semibold">
         {name}
-      </h2>
+      </Heading>
     );
   }
 
   const { weekday, day, month } = dayParts(date);
   return (
-    <h2
+    <Heading
       id={id}
+      tabIndex={tabIndex}
       // The visible order, "16 Saturday January", reads badly aloud.
       aria-label={formatDay(date)}
       className="flex items-center gap-2.5 text-14 font-semibold"
@@ -30,6 +34,6 @@ export function DateHeading({ id, name, date }: DateHeadingProps) {
         <span className="block">{weekday}</span>
         <span className="block font-normal text-ink-soft">{month}</span>
       </span>
-    </h2>
+    </Heading>
   );
 }

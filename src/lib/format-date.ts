@@ -22,6 +22,11 @@ export function formatDay(isoDate: string): string {
   return `${weekday} ${day} ${month}`;
 }
 
+/** Returns text such as "Saturday 16 January", or "Day 1" without a start date. The first day's index is 0. */
+export function dayName(startDate: string | undefined, index: number): string {
+  return startDate ? formatDay(addDays(startDate, index)) : `Day ${index + 1}`;
+}
+
 /** `startDate` is YYYY-MM-DD, or null for a trip without dates. */
 export function formatTripRange(startDate: string | null, dayCount: number): string {
   if (startDate === null) {
@@ -31,16 +36,32 @@ export function formatTripRange(startDate: string | null, dayCount: number): str
   return dayCount === 1 ? first : `${first} to ${formatDay(addDays(startDate, dayCount - 1))}`;
 }
 
+/** Takes two YYYY-MM-DD dates and returns text such as "16 to 20 January". Names a shared month once. */
+function formatDates(firstDate: string, lastDate: string): string {
+  const first = dayParts(firstDate);
+  const last = dayParts(lastDate);
+  // A trip is too short to reach the same month of the next year.
+  const start = first.month === last.month ? first.day : `${first.day} ${first.month}`;
+  return `${start} to ${last.day} ${last.month}`;
+}
+
 /** Short text such as "16 to 20 January, 5 days", or "5 days" for a trip without dates. */
 export function formatTripSummary(startDate: string | null, dayCount: number): string {
   const length = dayCount === 1 ? "1 day" : `${dayCount} days`;
   if (startDate === null) return length;
+  if (dayCount === 1) {
+    const { day, month } = dayParts(startDate);
+    return `${day} ${month}, ${length}`;
+  }
+  return `${formatDates(startDate, addDays(startDate, dayCount - 1))}, ${length}`;
+}
 
-  const first = dayParts(startDate);
-  const last = dayParts(addDays(startDate, dayCount - 1));
-  const end = `${last.day} ${last.month}`;
-  if (dayCount === 1) return `${end}, ${length}`;
-  // A trip is too short to reach the same month of the next year.
-  const start = first.month === last.month ? first.day : `${first.day} ${first.month}`;
-  return `${start} to ${end}, ${length}`;
+/**
+ * Returns text such as "16 to 18 January", or "Day 1 to Day 3" without a start date.
+ * The first day's index is 0, and `toDay` is the day the traveller leaves.
+ */
+export function formatStayRange(startDate: string | undefined, fromDay: number, toDay: number): string {
+  return startDate
+    ? formatDates(addDays(startDate, fromDay), addDays(startDate, toDay))
+    : `Day ${fromDay + 1} to Day ${toDay + 1}`;
 }

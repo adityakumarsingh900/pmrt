@@ -1,13 +1,15 @@
 import { createStore } from "zustand/vanilla";
+import * as checklist from "@/core/checklist";
 import { setCommute } from "@/core/commutes";
 import { createTrip } from "@/core/create-trip";
 import * as stops from "@/core/edit-stops";
 import type { StopDetails, StopPosition } from "@/core/edit-stops";
 import { routeKey, tripLegs, type Route, type RouteRequest, type RouteResults } from "@/core/legs";
+import { setNotes } from "@/core/notes";
 import { renameTrip } from "@/core/rename-trip";
 import { setStartDate } from "@/core/start-date";
 import { addPreviousHotel } from "@/core/stays";
-import type { Commute, NewTrip, TripDoc } from "@/core/trip";
+import type { ChecklistItem, Commute, NewTrip, TripDoc } from "@/core/trip";
 import { changeTripLength, type TripLengthResult } from "@/core/trip-length";
 import type { RouteProvider } from "@/providers/types";
 import type { TripStorage } from "./trip-storage";
@@ -26,6 +28,7 @@ export type TripState = {
   load(): void;
   /** Replaces the current trip and clears undo. */
   createTrip(input: NewTrip): void;
+  /** Restores the trip before the latest undoable edit, but keeps the current checklist and notes. */
   undo(): void;
   /** Clears `customTravelRemoved` without changing the trip. */
   dismissCustomTravelRemoved(): void;
@@ -47,6 +50,14 @@ export type TripState = {
     dates: { startDate: string | undefined; dayCount: number },
     options?: { moveStops?: boolean },
   ): TripLengthResult;
+
+  // Checklist and notes edits are saved like other edits, but add no undo step and keep `customTravelRemoved`.
+  setItemDone(itemId: string, done: boolean): void;
+  /** Returns the new item's id. */
+  addChecklistItem(item: Pick<ChecklistItem, "category" | "label">): string;
+  removeChecklistItem(itemId: string): void;
+  resetChecklist(): void;
+  setNotes(notes: string): void;
 };
 
 type Dependencies = { storage: TripStorage; routeProvider: RouteProvider; createId: () => string };
@@ -82,8 +93,10 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
       return trip;
     }
 
+    const save = (trip: TripDoc) => (storage.save(trip) ? "saved" : "failed");
+
     function show(trip: TripDoc, past: TripDoc[], customTravelRemoved = false) {
-      set({ trip, past, customTravelRemoved, saveStatus: storage.save(trip) ? "saved" : "failed" });
+      set({ trip, past, customTravelRemoved, saveStatus: save(trip) });
       requestMissingRoutes();
     }
 
@@ -97,6 +110,13 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
 
     // A move never adds a custom commute, so a lower count means it removed one.
     const commitMove = (change: (trip: TripDoc) => TripDoc) => commit(change, true);
+
+    /** For the checklist and notes, which undo leaves alone. */
+    function commitWithoutUndo(change: (trip: TripDoc) => TripDoc) {
+      const trip = openTrip();
+      const next = change(trip);
+      if (next !== trip) set({ trip: next, saveStatus: save(next) });
+    }
 
     return {
       trip: null,
@@ -122,9 +142,10 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
         show(trip, []);
       },
       undo() {
-        const { past } = get();
+        const { trip, past } = get();
         const previous = past.at(-1);
-        if (previous) show(previous, past.slice(0, -1));
+        if (!trip || !previous) return;
+        show({ ...previous, checklist: trip.checklist, notes: trip.notes }, past.slice(0, -1));
       },
       dismissCustomTravelRemoved: () => set({ customTravelRemoved: false }),
 
@@ -150,6 +171,16 @@ export function createTripStore({ storage, routeProvider, createId }: Dependenci
         commit(() => trip);
         return { ok: true, trip };
       },
+
+      setItemDone: (itemId, done) => commitWithoutUndo((trip) => checklist.setItemDone(trip, itemId, done)),
+      addChecklistItem(item) {
+        const itemId = createId();
+        commitWithoutUndo((trip) => checklist.addChecklistItem(trip, item, () => itemId));
+        return itemId;
+      },
+      removeChecklistItem: (itemId) => commitWithoutUndo((trip) => checklist.removeChecklistItem(trip, itemId)),
+      resetChecklist: () => commitWithoutUndo((trip) => checklist.resetChecklist(trip, createId)),
+      setNotes: (notes) => commitWithoutUndo((trip) => setNotes(trip, notes)),
     };
   });
 }

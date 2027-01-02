@@ -12,8 +12,10 @@ type ControlProps = Pick<
   "id" | "aria-describedby" | "aria-invalid" | "className"
 >;
 
-type FieldFrameProps = FieldProps &
+type FieldFrameProps = Omit<FieldProps, "label"> &
   ControlProps & {
+    /** Without it, the control needs another name, such as `aria-labelledby`. */
+    label?: string;
     /** Renders the control. Put all of these props on it. */
     children: (control: ControlProps) => ReactNode;
   };
@@ -36,9 +38,11 @@ export function FieldFrame({
 
   return (
     <div className={`flex min-w-0 flex-col gap-1 wrap-anywhere ${className}`}>
-      <label htmlFor={controlId} className="text-14 font-semibold text-ink">
-        {label}
-      </label>
+      {label && (
+        <label htmlFor={controlId} className="text-14 font-semibold text-ink">
+          {label}
+        </label>
+      )}
       {children({
         id: controlId,
         "aria-describedby": [describedBy, hintId, errorId].filter(Boolean).join(" ") || undefined,

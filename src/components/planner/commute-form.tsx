@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type ComponentType, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { TRAVEL_MODES } from "@/components/trip/travel-modes";
 import { CheckIcon, PencilIcon } from "@/components/ui/icons";
 import { TextField } from "@/components/ui/text-field";
 import type { Commute } from "@/core/trip";
@@ -11,7 +12,6 @@ import {
   type CustomTravelErrors,
   type CustomTravelInput,
 } from "@/lib/commute-input";
-import { TRAVEL_MODES } from "./travel-modes";
 
 type CommuteFormProps = {
   /** The pop-up's footer button submits with `form={id}`. */

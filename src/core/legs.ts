@@ -33,6 +33,11 @@ export function routeTime(request: RouteRequest, route: Route | null | undefined
   return route ? { kind: "known", minutes: route.minutes, meters: route.meters } : { kind: "missing" };
 }
 
+/** Fills in a time that `tripLegs(trip, {})` left loading. Every other time stays as it is. */
+export function timeWithRoute(time: LegTime, routes: RouteResults): LegTime {
+  return time.kind === "loading" ? routeTime(time.request, routes[routeKey(time.request)]) : time;
+}
+
 function legTime(from: Stop, to: Stop, commute: Commute | undefined, routes: RouteResults): LegTime {
   // Two custom cards both lack a `placeId`, which does not make them the same place.
   if (from.placeId && from.placeId === to.placeId) return { kind: "samePlace" };

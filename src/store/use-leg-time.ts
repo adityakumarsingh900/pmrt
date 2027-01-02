@@ -1,6 +1,7 @@
 "use client";
 
-import { routeKey, routeTime, type Leg, type LegTime } from "@/core/legs";
+import { useShallow } from "zustand/react/shallow";
+import { timeWithRoute, type Leg, type LegTime } from "@/core/legs";
 import { useTripStore } from "./use-trip-store";
 
 /**
@@ -8,7 +9,5 @@ import { useTripStore } from "./use-trip-store";
  * Reads only that leg's route, so an arriving route redraws one connector and not the whole board.
  */
 export function useLegTime({ time }: Leg): LegTime {
-  const request = time.kind === "loading" ? time.request : undefined;
-  const route = useTripStore((state) => (request ? state.routes[routeKey(request)] : undefined));
-  return request ? routeTime(request, route) : time;
+  return useTripStore(useShallow((state) => timeWithRoute(time, state.routes)));
 }

@@ -1,7 +1,7 @@
-import { useId } from "react";
+import { DateHeading } from "@/components/trip/date-heading";
 import { PlusIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
-import { DateHeading } from "./date-heading";
+import { dayElementId } from "@/lib/day-link";
 import type { DayLayoutProps, PlannerDay } from "./day-layout";
 import { addPlaceElementId } from "./day-panel";
 import { StayIndicator } from "./stay-indicator";
@@ -31,17 +31,17 @@ export function TimelineDay({
   onDelete,
   onEditTravel,
 }: TimelineDayProps) {
-  const headingId = useId();
+  const headingId = dayElementId(day.id);
   const asksForStay = stay.kind === "stay" && !stay.inherited && !stay.resolved;
 
   return (
-    <Panel as="section" aria-labelledby={headingId} className="p-3">
+    <Panel as="section" aria-labelledby={headingId} className="scroll-mt-3 p-3">
       {/* Only the classes change, so the indicator keeps focus after its question is answered. */}
       <div
         className={`flex gap-3 px-1.5 ${asksForStay ? "flex-col" : "items-center justify-between"}`}
       >
         <div className="shrink-0">
-          <DateHeading id={headingId} name={name} date={date} />
+          <DateHeading id={headingId} tabIndex={-1} name={name} date={date} />
         </div>
         <div className="min-w-0">
           <StayIndicator dayId={day.id} stay={stay} />
