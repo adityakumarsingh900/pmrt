@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDistance, formatMinutes } from "./format-travel";
+import { formatDayTravel, formatDistance, formatMinutes } from "./format-travel";
 
 describe("formatMinutes", () => {
   it.each([
@@ -29,5 +29,18 @@ describe("formatDistance", () => {
     [412_000, "412 km"],
   ])("shows %i metres as %s", (meters, expected) => {
     expect(formatDistance(meters)).toBe(expected);
+  });
+});
+
+describe("formatDayTravel", () => {
+  it.each([
+    ["loading", { minutes: 0, loading: true, missing: 0 }, "Adding up"],
+    ["loading, with a known and a missing time", { minutes: 15, loading: true, missing: 1 }, "Adding up"],
+    ["some times missing", { minutes: 15, loading: false, missing: 1 }, "At least 15 min travel"],
+    ["every time missing", { minutes: 0, loading: false, missing: 2 }, "No travel times yet"],
+    ["no travel", { minutes: 0, loading: false, missing: 0 }, "No travel"],
+    ["every time known", { minutes: 185, loading: false, missing: 0 }, "3 hr 5 min travel"],
+  ])("%s", (_, travel, expected) => {
+    expect(formatDayTravel(travel)).toBe(expected);
   });
 });

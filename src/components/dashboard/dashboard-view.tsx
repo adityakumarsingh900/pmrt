@@ -2,6 +2,7 @@
 
 import { useTripStore } from "@/store/use-trip-store";
 import { EmptyDashboard } from "./empty-dashboard";
+import { JourneySection } from "./journey-section";
 import { NeedsALook } from "./needs-a-look";
 import { StatStrip } from "./stat-strip";
 import { StaysSection } from "./stays-section";
@@ -21,6 +22,7 @@ export function DashboardView() {
         <NeedsALook />
       </div>
       <StaysSection />
+      <JourneySection />
     </div>
   );
 }
