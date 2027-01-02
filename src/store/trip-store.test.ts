@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ZodError } from "zod";
 import { routeKey, type Route, type RouteRequest } from "@/core/legs";
-import type { NewTrip, TripDoc } from "@/core/trip";
+import type { ChecklistItem, NewTrip, TripDoc } from "@/core/trip";
 import type { RouteProvider } from "@/providers/types";
 import { createTripStorage, TRIP_KEY } from "./trip-storage";
 import { createTripStore, MAX_UNDO_STEPS, type TripState } from "./trip-store";
@@ -291,6 +291,102 @@ describe("customTravelRemoved", () => {
     expect(store.getState().trip).toBe(trip);
     expect(store.getState().past).toBe(past);
     expect(saved.size).toBe(0);
+  });
+});
+
+describe("checklist and notes", () => {
+  const passport: ChecklistItem = { id: "passport", category: "Documents", label: "Passport", done: false };
+  const charger: ChecklistItem = { id: "charger", category: "Electronics", label: "Charger", done: false };
+  const tripWithList: TripDoc = { ...savedTrip, checklist: [passport, charger], notes: "Book the ferry" };
+
+  function openTripWithList() {
+    storage.save(tripWithList);
+    const store = newStore();
+    store.getState().load();
+    return store;
+  }
+
+  const edits: [string, (state: TripState) => void, (trip: TripDoc) => unknown, unknown][] = [
+    ["setItemDone", (state) => state.setItemDone("passport", true), (trip) => trip.checklist[0].done, true],
+    [
+      "addChecklistItem",
+      (state) => state.addChecklistItem({ category: "Health", label: "Sunscreen" }),
+      (trip) => trip.checklist.map((item) => item.label),
+      ["Passport", "Charger", "Sunscreen"],
+    ],
+    ["removeChecklistItem", (state) => state.removeChecklistItem("passport"), (trip) => trip.checklist, [charger]],
+    ["resetChecklist", (state) => state.resetChecklist(), (trip) => trip.checklist.length, 12],
+    ["setNotes", (state) => state.setNotes("Pack light "), (trip) => trip.notes, "Pack light "],
+  ];
+
+  test.each(edits)("%s saves, without an undo step or a changed plan", (_name, edit, read, expected) => {
+    const store = openTripWithList();
+    store.getState().moveStop("beach", { dayId: "day-2", index: 1 }); // also sets customTravelRemoved
+    const before = store.getState();
+    edit(before);
+
+    const { trip, past, customTravelRemoved } = store.getState();
+    expect(trip && read(trip)).toEqual(expected);
+    expect(storage.load()).toEqual({ kind: "loaded", trip });
+    expect(past).toBe(before.past);
+    expect(customTravelRemoved).toBe(true);
+    expect(trip?.days).toBe(before.trip?.days);
+    expect(trip?.commutes).toBe(before.trip?.commutes);
+  });
+
+  test("addChecklistItem returns the new item's id", () => {
+    const store = openTripWithList();
+    const itemId = store.getState().addChecklistItem({ category: "Health", label: "Sunscreen" });
+    expect(store.getState().trip?.checklist.at(-1)?.id).toBe(itemId);
+  });
+
+  test("undo reverts trip edits one by one and keeps the current checklist and notes", () => {
+    const store = openTripWithList();
+    store.getState().renameTrip("Beach week");
+    store.getState().setItemDone("passport", true);
+    store.getState().deleteStop("fort");
+    store.getState().addChecklistItem({ category: "Health", label: "Sunscreen" });
+    store.getState().removeChecklistItem("charger");
+    store.getState().setNotes("Pack light");
+    const { checklist, notes } = store.getState().trip!;
+    expect(checklist.map((item) => [item.label, item.done])).toEqual([
+      ["Passport", true],
+      ["Sunscreen", false],
+    ]);
+
+    store.getState().undo();
+    const afterOne = { ...tripWithList, title: "Beach week", checklist, notes };
+    expect(store.getState().trip).toEqual(afterOne);
+    expect(storage.load()).toEqual({ kind: "loaded", trip: afterOne });
+
+    store.getState().undo();
+    const afterTwo = { ...tripWithList, checklist, notes };
+    expect(store.getState()).toMatchObject({ trip: afterTwo, past: [] });
+    expect(storage.load()).toEqual({ kind: "loaded", trip: afterTwo });
+  });
+
+  test.each<[string, (state: TripState) => void]>([
+    ["the same tick", (state) => state.setItemDone("passport", false)],
+    ["the same notes", (state) => state.setNotes("Book the ferry")],
+  ])("%s neither saves nor notifies", (_name, edit) => {
+    const store = openTripWithList();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    saved.clear();
+    edit(store.getState());
+    expect(listener).not.toHaveBeenCalled();
+    expect(saved.size).toBe(0);
+  });
+
+  test("a failed save keeps the edit and is reported", () => {
+    const store = openTripWithList();
+    storageIsFull = true;
+    store.getState().setNotes("Pack light");
+    expect(store.getState()).toMatchObject({ saveStatus: "failed", trip: { notes: "Pack light" } });
+  });
+
+  test("edits throw when no trip is open", () => {
+    expect(() => newStore().getState().setNotes("Pack light")).toThrow("No trip is open");
   });
 });
 

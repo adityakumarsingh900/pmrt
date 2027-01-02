@@ -30,7 +30,7 @@ export const commuteSchema = z.strictObject({
 
 const daySchema = z.strictObject({ id: idSchema, stops: z.array(stopSchema) });
 
-const checklistItemSchema = z.strictObject({
+export const checklistItemSchema = z.strictObject({
   id: idSchema,
   category: labelSchema,
   label: labelSchema,
