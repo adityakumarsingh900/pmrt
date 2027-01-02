@@ -27,7 +27,9 @@ type JourneyDayProps = {
   stay: DayStay;
 };
 
-/** Three columns on paper and from `lg`, and stacked below it. */
+/** Three columns from `lg` and on landscape paper, and stacked below `lg`.
+    On portrait paper the stay is below the date, so two stops fit on a line.
+    Paper needs `landscape:` here, because `md:` counts the margins and so applies to portrait paper too. */
 export const JourneyDay = memo(function JourneyDay({
   stops,
   name,
@@ -41,14 +43,14 @@ export const JourneyDay = memo(function JourneyDay({
     <Panel
       as="section"
       aria-labelledby={headingId}
-      className="p-4 lg:grid lg:grid-cols-[190px_minmax(0,1fr)_170px] lg:items-center lg:gap-7 lg:px-7 lg:py-5 print:grid print:break-inside-avoid print:grid-cols-[130px_minmax(0,1fr)_130px] print:items-start print:gap-4 print:px-0 print:py-3"
+      className="p-4 lg:grid lg:grid-cols-[190px_minmax(0,1fr)_170px] lg:items-center lg:gap-7 lg:px-7 lg:py-5 print:grid print:break-inside-avoid print:grid-cols-[130px_minmax(0,1fr)] print:grid-rows-[auto_1fr] print:items-start print:gap-x-4 print:gap-y-2 print:px-0 print:py-3 landscape:print:grid-cols-[130px_minmax(0,1fr)_130px] landscape:print:grid-rows-none"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5 lg:flex-col lg:items-start print:flex-col print:items-start print:gap-1.5">
         <DateHeading as="h3" id={headingId} name={name} date={date} />
         {stops.length > 0 && <DayTotal legs={legs} stopCount={stops.length} />}
       </div>
       {stops.length > 0 ? (
-        <ol className="mt-3.5 flex flex-col gap-1.5 lg:mt-0 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 print:mt-0 print:flex-row print:flex-wrap print:items-center print:gap-2">
+        <ol className="mt-3.5 flex flex-col gap-1.5 lg:mt-0 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 print:row-span-2 print:mt-0 print:flex-row print:flex-wrap print:items-center print:gap-2 landscape:print:row-span-1">
           {stops.map((stop) => {
             const leg = legs.find(({ to }) => to.id === stop.id);
             return (
@@ -64,9 +66,9 @@ export const JourneyDay = memo(function JourneyDay({
           })}
         </ol>
       ) : (
-        <p className="mt-3.5 text-14 text-ink-soft lg:mt-0 print:mt-0">No places yet</p>
+        <p className="mt-3.5 text-14 text-ink-soft lg:mt-0 print:row-span-2 print:mt-0 landscape:print:row-span-1">No places yet</p>
       )}
-      <div className="mt-3.5 border-t border-line pt-3 lg:mt-0 lg:border-t-0 lg:pt-0 print:mt-0 print:border-t-0 print:pt-0">
+      <div className="mt-3.5 border-t border-line pt-3 lg:mt-0 lg:border-t-0 lg:pt-0 print:col-start-1 print:mt-0 print:border-t-0 print:pt-0 landscape:print:col-start-auto">
         <TonightsStay stay={stay} />
       </div>
     </Panel>

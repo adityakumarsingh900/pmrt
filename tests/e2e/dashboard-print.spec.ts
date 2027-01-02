@@ -78,8 +78,8 @@ async function openDashboard(
   await expect(needsALook(page)).toBeVisible({ timeout: 15_000 });
 }
 
-async function showPaper(page: Page, width = A4_WIDTH) {
-  await page.setViewportSize({ width, height: 1000 });
+async function showPaper(page: Page, width = A4_WIDTH, height = 1000) {
+  await page.setViewportSize({ width, height });
   await page.emulateMedia({ media: "print" });
 }
 
@@ -223,7 +223,10 @@ for (const width of [A4_WIDTH, LETTER_WIDTH]) {
         all.map((part) => part.getBoundingClientRect()).map(({ left, right }) => ({ left, right })),
       );
       expect(edges.length).toBeGreaterThan(300);
-      expect(edges.filter(({ left, right }) => left < 0 || right > width)).toEqual([]);
+      expect(edges.filter(({ left, right }) => left < 0 || right > width - 1)).toEqual([]);
+      // Two stops fit on a line, so a day with 10 stops leaves room for another one on its page.
+      const lastDay = await days(page).last().boundingBox();
+      expect(lastDay?.height).toBeLessThanOrEqual(LETTER_HEIGHT / 2);
       // A leg's text must not run under the stop beside it.
       const cutOff = await days(page)
         .getByRole("listitem")
@@ -233,6 +236,21 @@ for (const width of [A4_WIDTH, LETTER_WIDTH]) {
         );
       expect(cutOff).toEqual([]);
     });
+  });
+}
+
+for (const { paper, width, height, beside } of [
+  { paper: "portrait", width: LETTER_WIDTH, height: LETTER_HEIGHT, beside: false },
+  { paper: "landscape", width: LETTER_HEIGHT, height: LETTER_WIDTH, beside: true },
+]) {
+  test(`tonight's stay is ${beside ? "beside the stops" : "below the date"} on ${paper} paper`, async ({ page }) => {
+    await openDashboard(page);
+    await showPaper(page, width, height);
+    const day = days(page).first();
+    const stops = await day.getByRole("list").boundingBox();
+    const stay = await day.getByText("Staying at").boundingBox();
+    if (!stops || !stay) throw new Error("Not visible");
+    expect(stay.x > stops.x).toBe(beside);
   });
 }
 
@@ -360,7 +378,7 @@ test("long notes are on paper in full, below the checklist and above the credits
   );
   if (!list || !copy || !credit) throw new Error("Not visible");
   expect(copy.y).toBeGreaterThanOrEqual(list.y + list.height);
-  expect(copy.width).toBe(A4_WIDTH);
+  expect(copy.width).toBe(A4_WIDTH - 1);
   expect(credit.y).toBeGreaterThanOrEqual(copy.y + copy.height);
 });
 
@@ -560,5 +578,40 @@ for (const width of [360, 768, 1440]) {
     await expect(page.getByRole("textbox", { name: "Trip name" })).toBeVisible();
     await expect(printButton(page)).toHaveCount(0);
     expect(await navigation(page).boundingBox()).toEqual(before);
+  });
+}
+
+const pageCount = (pdf: Buffer) => pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length ?? 0;
+
+// How the pages look is checked by eye, in the PDFs attached to the test results.
+for (const { name, trip, minPages, maxPages } of [
+  { name: "a short trip", trip: { ...PLANNED_TRIP, checklist: defaultChecklist() }, minPages: 1, maxPages: 5 },
+  {
+    name: "a long trip with long notes",
+    trip: {
+      ...longTrip(),
+      checklist: defaultChecklist(),
+      notes: Array.from({ length: 200 }, (_, index) => `Line ${index + 1}`).join("\n"),
+    },
+    minPages: 2,
+    // With only one of its days on each page it would be about 30.
+    maxPages: 24,
+  },
+  {
+    name: "a trip without a start date",
+    trip: { ...PLANNED_TRIP, startDate: undefined, checklist: defaultChecklist() },
+    minPages: 1,
+    maxPages: 5,
+  },
+]) {
+  test(`${name} becomes a PDF on A4 and US Letter`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "The paper is the same for both");
+    await openDashboard(page, trip);
+    for (const format of ["A4", "Letter"]) {
+      const pdf = await page.pdf({ format, preferCSSPageSize: false });
+      await testInfo.attach(`${format}.pdf`, { body: pdf, contentType: "application/pdf" });
+      expect(pageCount(pdf)).toBeGreaterThanOrEqual(minPages);
+      expect(pageCount(pdf)).toBeLessThanOrEqual(maxPages);
+    }
   });
 }
