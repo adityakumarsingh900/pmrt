@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { fakePlaceProvider } from "@/providers/fake";
 import type { PlaceDetails } from "@/providers/types";
 import { createPlaceStore } from "./place-store";
@@ -20,4 +21,12 @@ export function usePlace(placeId: string | undefined): PlaceDetails | undefined 
   }, [placeId]);
 
   return useStore(placeStore, (state) => (placeId ? state.places[placeId] : undefined));
+}
+
+/** The photos that have arrived so far, in the order of `placeIds`. Looks nothing up, unlike `usePlace`. */
+export function usePlacePhotoUrls(placeIds: string[]): string[] {
+  return useStore(
+    placeStore,
+    useShallow((state) => placeIds.flatMap((placeId) => state.places[placeId]?.photo?.url ?? [])),
+  );
 }

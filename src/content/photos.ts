@@ -88,3 +88,8 @@ export const PHOTOS = {
     ...CC_BY_SA_4,
   },
 } as const satisfies Record<string, Photo>;
+
+/** The photos that need a credit when `urls` are shown: each one once, in the order of `PHOTOS`. */
+export function usedPhotos(urls: string[]): Photo[] {
+  return Object.values(PHOTOS).filter(({ src }) => urls.includes(src));
+}

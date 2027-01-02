@@ -29,13 +29,16 @@ export function ChecklistSection() {
   const { percent } = checklistProgress(checklist);
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col">
+    <section
+      aria-labelledby={headingId}
+      className={`flex flex-col ${checklist.length === 0 ? "print:hidden" : ""}`}
+    >
       <h2 id={headingId} className="text-24 font-semibold print:break-after-avoid">
         Packing checklist
       </h2>
       <Panel className="mt-3.5 flex-1 p-4 lg:px-7 lg:py-6 print:p-0">
-        <div className="flex items-center gap-3">
-          <div aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-line">
+        <div className="flex items-center gap-3 print:break-after-avoid">
+          <div aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-line print:hidden">
             <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
           </div>
           <p className="text-14 font-semibold whitespace-nowrap">{percent}% packed</p>
@@ -43,7 +46,7 @@ export function ChecklistSection() {
             Reset list
           </Button>
         </div>
-        <div className="mt-4.5 grid gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-4.5 grid gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-3 print:mt-2 print:grid-cols-3 print:gap-y-3">
           {groupChecklist(checklist).map(({ category, items }) => (
             <ChecklistCategory
               key={category}

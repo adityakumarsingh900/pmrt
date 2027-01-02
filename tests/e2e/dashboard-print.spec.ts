@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PHOTOS } from "../../src/content/photos";
 import { createDefaultChecklist } from "../../src/core/checklist";
 import type { TripDoc } from "../../src/core/trip";
 import { SLOW_PLACE_ID } from "../../src/providers/fake-places";
@@ -39,10 +40,37 @@ const stayCards = (page: Page) =>
 const navigation = (page: Page) => page.getByRole("navigation", { name: "View" });
 const saveStatus = (page: Page) => page.getByText("Saved on this device", { exact: true });
 
-async function openDashboard(page: Page, trip: TripDoc = PLANNED_TRIP) {
+const checklist = (page: Page) => section(page, "Packing checklist");
+const notes = (page: Page) => section(page, "Trip notes");
+const notesCopy = (page: Page) => notes(page).getByRole("paragraph");
+const credits = (page: Page) =>
+  page.locator("footer").filter({ has: page.getByText("Photos from Wikimedia Commons, cropped", { exact: true }) });
+
+/** With the default checklist, whose ids are "item-1" to "item-12". */
+function defaultChecklist() {
   let count = 0;
-  const checklist = createDefaultChecklist(() => `item-${++count}`);
-  await store(page, JSON.stringify({ ...trip, checklist }));
+  return createDefaultChecklist(() => `item-${++count}`);
+}
+
+/** With Hampi, Goa and Hampi again on day 4. The other places have sample pictures, which need no credit. */
+function tripWithPhotos(): TripDoc {
+  const stops = ["hampi", "goa", "hampi"].map((name, index) => ({
+    id: `photo-${index}`,
+    placeId: `fake-${name}`,
+    label: `Visit ${name}`,
+  }));
+  return {
+    ...PLANNED_TRIP,
+    days: PLANNED_TRIP.days.map((day) => (day.id === "d4" ? { ...day, stops } : day)),
+    checklist: defaultChecklist(),
+  };
+}
+
+async function openDashboard(
+  page: Page,
+  trip: TripDoc = { ...PLANNED_TRIP, checklist: defaultChecklist() },
+) {
+  await store(page, JSON.stringify(trip));
   await page.goto("/dashboard");
   // The last section to appear, once every travel time has loaded.
   await expect(needsALook(page)).toBeVisible({ timeout: 15_000 });
@@ -251,4 +279,126 @@ test("a route that is still loading prints as having no time yet", async ({ page
   await showPaper(page);
   await expect(noTime).toBeVisible();
   await expect(leg.locator(".animate-spin")).toBeHidden();
+});
+
+test("the checklist shows ticked and unticked items, in three columns without empty categories", async ({
+  page,
+}) => {
+  const items = defaultChecklist()
+    .filter(({ category }) => category !== "Finance")
+    .map((item) => ({ ...item, done: item.id === "item-1" }));
+  await openDashboard(page, { ...PLANNED_TRIP, checklist: items });
+  await showPaper(page);
+  const ticked = checklist(page).getByRole("checkbox", { name: "ID or passport", exact: true });
+  const unticked = checklist(page).getByRole("checkbox", { name: "Tickets and bookings", exact: true });
+  await expect(ticked).toBeVisible();
+  await expect(ticked).toBeChecked();
+  await expect(ticked).toHaveCSS("print-color-adjust", "exact");
+  await expect(unticked).toBeVisible();
+  await expect(unticked).not.toBeChecked();
+  await expect(checklist(page).getByText("10% packed", { exact: true })).toBeVisible();
+
+  const categories = checklist(page).getByRole("group");
+  await expect(categories).toHaveCount(5);
+  await expect(checklist(page).getByText("Finance", { exact: true })).toBeHidden();
+  const boxes = await categories.evaluateAll((all) =>
+    all.map((category) => ({
+      top: category.getBoundingClientRect().top,
+      breakInside: getComputedStyle(category).breakInside,
+    })),
+  );
+  expect(boxes.filter(({ top }) => top === boxes[0].top)).toHaveLength(3);
+  expect(boxes.every(({ breakInside }) => breakInside === "avoid")).toBe(true);
+});
+
+test("an empty checklist is not on paper", async ({ page }) => {
+  await openDashboard(page, { ...PLANNED_TRIP, checklist: [] });
+  await expect(checklist(page)).toBeVisible();
+  await showPaper(page);
+  await expect(checklist(page)).toBeHidden();
+  await expect(notes(page)).toBeVisible();
+});
+
+test("an open field for a new item is not on paper", async ({ page }) => {
+  await openDashboard(page);
+  await page.getByRole("button", { name: "Add item to Documents", exact: true }).click();
+  const field = page.getByRole("textbox", { name: "New item", exact: true });
+  await expect(field).toBeVisible();
+  await showPaper(page);
+  await expect(field).toBeHidden();
+  await expect(checklist(page).getByText("New item", { exact: true })).toBeHidden();
+});
+
+test("long notes are on paper in full, below the checklist and above the credits", async ({ page }) => {
+  const lines = Array.from({ length: 200 }, (_, index) => `Line ${index + 1}`);
+  const text = [...lines, "", "Sunscreen".repeat(30), "The end"].join("\n");
+  await openDashboard(page, { ...tripWithPhotos(), notes: text });
+  await showPaper(page);
+  await expect(notes(page).getByRole("textbox")).toBeHidden();
+  await expect(notesCopy(page)).toBeVisible();
+  expect(await notesCopy(page).innerText()).toBe(text);
+
+  const size = await notesCopy(page).evaluate((copy) => {
+    const range = document.createRange();
+    range.selectNodeContents(copy);
+    const { height, bottom } = copy.getBoundingClientRect();
+    return {
+      height,
+      lineHeight: parseFloat(getComputedStyle(copy).lineHeight),
+      below: range.getBoundingClientRect().bottom - bottom,
+      sideways: copy.scrollWidth - copy.clientWidth,
+    };
+  });
+  expect(size.height).toBeGreaterThanOrEqual(203 * size.lineHeight);
+  expect(size.below).toBeLessThanOrEqual(0);
+  expect(size.sideways).toBe(0);
+
+  const [list, copy, credit] = await Promise.all(
+    [checklist(page), notes(page), credits(page)].map((part) => part.boundingBox()),
+  );
+  if (!list || !copy || !credit) throw new Error("Not visible");
+  expect(copy.y).toBeGreaterThanOrEqual(list.y + list.height);
+  expect(copy.width).toBe(A4_WIDTH);
+  expect(credit.y).toBeGreaterThanOrEqual(copy.y + copy.height);
+});
+
+for (const [name, text] of [
+  ["empty notes", ""],
+  ["notes with only spaces", "  \n "],
+]) {
+  test(`${name} are not on paper`, async ({ page }) => {
+    await openDashboard(page, { ...PLANNED_TRIP, notes: text });
+    const heading = page.getByRole("heading", { name: "Trip notes", exact: true });
+    await expect(heading).toBeVisible();
+    await showPaper(page);
+    await expect(heading).toBeHidden();
+  });
+}
+
+test("the credits name only the trip's photos, with their addresses", async ({ page }) => {
+  await openDashboard(page, tripWithPhotos());
+  await showPaper(page);
+  const used = [PHOTOS.goa, PHOTOS.hampi];
+  await expect(credits(page)).toBeVisible();
+  await expect(credits(page).getByRole("listitem")).toHaveCount(used.length);
+  for (const [index, photo] of used.entries()) {
+    const credit = credits(page).getByRole("listitem").nth(index);
+    for (const part of [photo.title, photo.author, photo.licence, photo.sourceUrl, photo.licenceUrl]) {
+      await expect(credit).toContainText(part);
+    }
+  }
+  expect(await page.locator("body").innerText()).not.toContain(PHOTOS.homeBanner.title);
+});
+
+test("a trip without credited photos has no credits on paper", async ({ page }) => {
+  await openDashboard(page);
+  await showPaper(page);
+  await expect(credits(page)).toHaveCount(0);
+});
+
+test("on screen, the notes copy and the print credits are hidden", async ({ page }) => {
+  await openDashboard(page, tripWithPhotos());
+  await expect(notes(page).getByRole("textbox")).toBeVisible();
+  await expect(notes(page).locator("p")).toBeHidden();
+  await expect(credits(page)).toBeHidden();
 });
