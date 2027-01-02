@@ -41,7 +41,7 @@ export const JourneyDay = memo(function JourneyDay({
     <Panel
       as="section"
       aria-labelledby={headingId}
-      className="p-4 lg:grid lg:grid-cols-[190px_minmax(0,1fr)_170px] lg:items-center lg:gap-7 lg:px-7 lg:py-5"
+      className="p-4 lg:grid lg:grid-cols-[190px_minmax(0,1fr)_170px] lg:items-center lg:gap-7 lg:px-7 lg:py-5 print:p-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5 lg:flex-col lg:items-start">
         <DateHeading as="h3" id={headingId} name={name} date={date} />

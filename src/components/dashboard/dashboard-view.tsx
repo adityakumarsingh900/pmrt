@@ -18,14 +18,14 @@ export function DashboardView() {
   if (!hasStops) return <EmptyDashboard />;
 
   return (
-    <div className="flex flex-col gap-7 md:gap-8">
+    <div className="flex flex-col gap-7 md:gap-8 print:gap-5">
       <div className="flex flex-col gap-3.5">
         <StatStrip />
         <NeedsALook />
       </div>
       <StaysSection />
       <JourneySection />
-      <div className="grid grid-cols-1 gap-7 md:gap-8 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] lg:gap-6">
+      <div className="grid grid-cols-1 gap-7 md:gap-8 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] lg:gap-6 print:gap-5">
         <ChecklistSection />
         <NotesSection />
       </div>

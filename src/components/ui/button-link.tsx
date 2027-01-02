@@ -7,7 +7,7 @@ export function ButtonLink({ className = "", ...props }: ComponentProps<typeof L
   return (
     <Link
       {...props}
-      className={`${BUTTON_SHAPE} rounded-button border-transparent bg-accent text-on-accent transition-[filter] hover:brightness-94 active:brightness-88 ${className}`}
+      className={`print:hidden ${BUTTON_SHAPE} rounded-button border-transparent bg-accent text-on-accent transition-[filter] hover:brightness-94 active:brightness-88 ${className}`}
     />
   );
 }

@@ -18,7 +18,7 @@ export function NotesSection() {
       <h2 id={headingId} className="text-24 font-semibold">
         Trip notes
       </h2>
-      <Panel className="mt-3.5 flex flex-1 p-4 lg:px-7 lg:py-6">
+      <Panel className="mt-3.5 flex flex-1 p-4 lg:px-7 lg:py-6 print:p-0">
         <TextArea
           aria-labelledby={headingId}
           value={notes}

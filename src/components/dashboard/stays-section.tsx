@@ -25,7 +25,7 @@ export function StaysSection() {
       <h2 id={headingId} className="text-24 font-semibold">
         Stays
       </h2>
-      <Panel className="mt-3.5 p-4 lg:px-7 lg:pt-6 lg:pb-7">
+      <Panel className="mt-3.5 p-4 lg:px-7 lg:pt-6 lg:pb-7 print:p-0">
         <StayBar blocks={blocks} startDate={startDate} />
         {stays.length > 0 && (
           <ul className="mt-4.5 grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-3.5">

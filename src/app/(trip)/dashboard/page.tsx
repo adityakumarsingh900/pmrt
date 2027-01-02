@@ -5,7 +5,9 @@ export default function DashboardPage() {
   return (
     <>
       <DashboardView />
-      <PhotoCredits />
+      <div className="print:hidden">
+        <PhotoCredits />
+      </div>
     </>
   );
 }

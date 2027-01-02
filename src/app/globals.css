@@ -97,6 +97,44 @@
   }
 }
 
+/* Dark text on white paper. Browsers leave out background colours, so nothing may need one.
+   Outside the layers, so these rules win over the theme and every utility without `!important`. */
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  :root {
+    --color-on-backdrop: var(--color-ink);
+    --color-on-backdrop-soft: var(--color-ink-soft);
+    --color-panel: #ffffff;
+  }
+
+  /* The whole page prints, also while a pop-up is open. */
+  html,
+  html:has(dialog[open]) {
+    overflow: visible;
+    background-color: #ffffff;
+    scrollbar-gutter: auto;
+  }
+
+  body::before {
+    display: none;
+  }
+
+  *,
+  ::before,
+  ::after {
+    outline: none;
+    box-shadow: none;
+  }
+
+  dialog,
+  [popover] {
+    display: none;
+  }
+}
+
 /* Below the element that `position-anchor` names, or above it when there is no room below.
    Browsers without anchor positioning show it in the middle of the screen. */
 @utility anchored-popover {

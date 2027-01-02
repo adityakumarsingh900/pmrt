@@ -27,7 +27,7 @@ export function StatStrip() {
   const { value, detail } = travelText(travel);
 
   return (
-    <Panel as="section" aria-label="Trip totals" className="p-4 lg:px-7 lg:py-5.5">
+    <Panel as="section" aria-label="Trip totals" className="p-4 lg:px-7 lg:py-5.5 print:p-0">
       <dl className="grid grid-cols-[1.3fr_1fr_1fr] gap-x-3 gap-y-3.5 lg:grid-cols-[1.5fr_0.7fr_0.7fr_1.6fr] lg:gap-x-7">
         <div className="lg:flex lg:flex-wrap lg:content-start lg:gap-x-4">
           <dt className={`${LABEL} lg:w-full`}>Length</dt>

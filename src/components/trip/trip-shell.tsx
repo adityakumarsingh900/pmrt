@@ -21,7 +21,7 @@ export function TripShell({ children }: { children: ReactNode }) {
   if (!trip) return null;
 
   return (
-    <div className="mx-auto max-w-[1392px] px-4 pb-6 md:px-6">
+    <div className="mx-auto max-w-[1392px] px-4 pb-6 md:px-6 print:max-w-none print:p-0">
       <TripHeader trip={trip} />
       <main>{children}</main>
     </div>
