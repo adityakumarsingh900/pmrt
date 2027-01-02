@@ -1,10 +1,11 @@
-import { useId, useRef, type FocusEvent } from "react";
+import { useRef, type FocusEvent } from "react";
 import { DateHeading } from "@/components/trip/date-heading";
 import { PlusIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
 import type { Leg } from "@/core/legs";
 import type { DayStay } from "@/core/stays";
 import type { Day } from "@/core/trip";
+import { dayElementId } from "@/lib/day-link";
 import { AddPlaceButton } from "./add-place-button";
 import { Connector } from "./connector";
 import { DropGap, DropRow, EmptyDayGap } from "./drop-targets";
@@ -43,7 +44,7 @@ export function DayPanel({
   onDelete,
   onEditTravel,
 }: DayPanelProps) {
-  const headingId = useId();
+  const headingId = dayElementId(day.id);
   const rowRef = useRef<HTMLDivElement>(null);
 
   function scrollToLastPlace() {
@@ -61,10 +62,10 @@ export function DayPanel({
   }
 
   return (
-    <Panel as="section" aria-labelledby={headingId} className="flex">
+    <Panel as="section" aria-labelledby={headingId} className="flex scroll-mt-3">
       {/* Beside the row and not in it, so it stays in place while the row scrolls. */}
       <div className="flex w-[212px] shrink-0 flex-col justify-center gap-3 py-3.5 pr-4 pl-4.5">
-        <DateHeading id={headingId} name={name} date={date} />
+        <DateHeading id={headingId} tabIndex={-1} name={name} date={date} />
         <StayIndicator dayId={day.id} stay={stay} onHotelAdded={scrollToLastPlace} />
       </div>
       <DropRow dayId={day.id}>

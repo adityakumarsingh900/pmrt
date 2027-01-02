@@ -2,6 +2,7 @@
 
 import { useTripStore } from "@/store/use-trip-store";
 import { EmptyDashboard } from "./empty-dashboard";
+import { NeedsALook } from "./needs-a-look";
 import { StatStrip } from "./stat-strip";
 
 /** Each section reads its own data, so an arriving route does not redraw the whole dashboard. */
@@ -14,7 +15,10 @@ export function DashboardView() {
 
   return (
     <div className="flex flex-col gap-7 md:gap-8">
-      <StatStrip />
+      <div className="flex flex-col gap-3.5">
+        <StatStrip />
+        <NeedsALook />
+      </div>
     </div>
   );
 }

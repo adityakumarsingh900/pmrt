@@ -8,7 +8,8 @@ import { tripLegs } from "@/core/legs";
 import { tripStays } from "@/core/stays";
 import type { Day } from "@/core/trip";
 import { focusAfterDelete } from "@/lib/focus-after-delete";
-import { formatDay } from "@/lib/format-date";
+import { dayElementId, dayIdFromHash } from "@/lib/day-link";
+import { dayName } from "@/lib/format-date";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useTripStore } from "@/store/use-trip-store";
 import { AddPlaceDialog } from "./add-place-dialog";
@@ -32,17 +33,35 @@ function focusAndShow(elementId: string) {
   element?.scrollIntoView({ block: "nearest", inline: "center" });
 }
 
+/** Goes to the day that the address names, such as "/planner#day-abc". An unknown day changes nothing. */
+function openLinkedDay() {
+  const dayId = dayIdFromHash(window.location.hash);
+  if (dayId === undefined) return;
+  const heading = document.getElementById(dayElementId(dayId));
+  heading?.focus({ preventScroll: true });
+  // The whole panel, because on desktop the heading is halfway down it.
+  heading?.closest("section")?.scrollIntoView({ block: "start" });
+  // So that a refresh does not jump to the day again.
+  window.history.replaceState(window.history.state, "", window.location.pathname);
+}
+
 export function PlannerBoard() {
   const trip = useTripStore((state) => state.trip);
   const deleteStop = useTripStore((state) => state.deleteStop);
   const dismissCustomTravelRemoved = useTripStore((state) => state.dismissCustomTravelRemoved);
   const isWide = useMediaQuery("(min-width: 768px)");
   const [popUp, setPopUp] = useState<PopUp | null>(null);
+  const hasTrip = trip !== null;
 
   // Next.js can hide this page and show it again later, and then no pop-up should be open.
   useEffect(() => () => setPopUp(null), []);
   // Not in the message itself: development mode runs effects twice, which would dismiss it at once.
   useEffect(() => () => dismissCustomTravelRemoved(), [dismissCustomTravelRemoved]);
+
+  // Also runs each time Next.js shows this page again.
+  useEffect(() => {
+    if (hasTrip) openLinkedDay();
+  }, [hasTrip]);
 
   if (!trip) return null;
 
@@ -50,14 +69,10 @@ export function PlannerBoard() {
   const stays = tripStays(trip);
   // Without routes, or every arriving route would redraw the whole board. Each connector reads its own.
   const legs = tripLegs(trip, {});
-  const dayName = (index: number) => {
-    const date = dates?.[index].date;
-    return date ? formatDay(date) : `Day ${index + 1}`;
-  };
   const days = trip.days.map(
     (day, index): PlannerDay => ({
       day,
-      name: dayName(index),
+      name: dayName(trip.startDate, index),
       date: dates?.[index].date,
       stay: stays[index],
       legs: legs[index],
@@ -110,7 +125,7 @@ export function PlannerBoard() {
       {popUp?.kind === "edit" && openStop && (
         <EditPlaceDialog
           stop={openStop}
-          dayName={dayName(openDayIndex)}
+          dayName={dayName(trip.startDate, openDayIndex)}
           onClose={() => setPopUp(null)}
           onDelete={() => deletePlace(trip.days[openDayIndex], openStop.id)}
         />
@@ -119,7 +134,7 @@ export function PlannerBoard() {
         <DeletePlaceDialog
           open
           label={openStop.label}
-          dayName={dayName(openDayIndex)}
+          dayName={dayName(trip.startDate, openDayIndex)}
           onKeep={() => setPopUp(null)}
           onDelete={() => deletePlace(trip.days[openDayIndex], openStop.id)}
         />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayParts, formatDay, formatTripRange, formatTripSummary } from "./format-date";
+import { dayName, dayParts, formatDay, formatTripRange, formatTripSummary } from "./format-date";
 
 describe("dayParts", () => {
   it("splits a date into its weekday, day and month", () => {
@@ -10,6 +10,18 @@ describe("dayParts", () => {
 describe("formatDay", () => {
   it("shows the weekday, day and month without a comma", () => {
     expect(formatDay("2026-12-30")).toBe("Wednesday 30 December");
+  });
+});
+
+describe("dayName", () => {
+  it("shows the date of the day, also in the next month", () => {
+    expect(dayName("2027-01-30", 0)).toBe("Saturday 30 January");
+    expect(dayName("2027-01-30", 2)).toBe("Monday 1 February");
+  });
+
+  it("counts from 1 without a start date", () => {
+    expect(dayName(undefined, 0)).toBe("Day 1");
+    expect(dayName(undefined, 3)).toBe("Day 4");
   });
 });
 

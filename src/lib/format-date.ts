@@ -22,6 +22,11 @@ export function formatDay(isoDate: string): string {
   return `${weekday} ${day} ${month}`;
 }
 
+/** Returns text such as "Saturday 16 January", or "Day 1" without a start date. The first day's index is 0. */
+export function dayName(startDate: string | undefined, index: number): string {
+  return startDate ? formatDay(addDays(startDate, index)) : `Day ${index + 1}`;
+}
+
 /** `startDate` is YYYY-MM-DD, or null for a trip without dates. */
 export function formatTripRange(startDate: string | null, dayCount: number): string {
   if (startDate === null) {

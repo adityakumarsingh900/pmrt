@@ -50,6 +50,10 @@ export function ArrowDownIcon() {
   return <Icon path="M8 3.5v9M4.5 9L8 12.5 11.5 9" />;
 }
 
+export function ChevronRightIcon() {
+  return <Icon path="M6 3.5L10.5 8 6 12.5" />;
+}
+
 export function UndoIcon() {
   return <Icon path="M6 3L3 6l3 3M3 6h6a4 4 0 0 1 0 8H7" />;
 }
