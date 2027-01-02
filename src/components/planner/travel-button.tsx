@@ -1,8 +1,8 @@
 import { useId, useRef, type ReactNode } from "react";
+import { routeMode } from "@/components/trip/travel-modes";
 import { Spinner } from "@/components/ui/spinner";
 import type { Leg, LegTime } from "@/core/legs";
 import { formatDistance, formatMinutes } from "@/lib/format-travel";
-import { routeMode } from "./travel-modes";
 import { TravelPopover } from "./travel-popover";
 
 type TravelButtonProps = {

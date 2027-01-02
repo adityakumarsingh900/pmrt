@@ -1,4 +1,5 @@
 import { useId, useRef, type FocusEvent } from "react";
+import { DateHeading } from "@/components/trip/date-heading";
 import { PlusIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
 import type { Leg } from "@/core/legs";
@@ -6,7 +7,6 @@ import type { DayStay } from "@/core/stays";
 import type { Day } from "@/core/trip";
 import { AddPlaceButton } from "./add-place-button";
 import { Connector } from "./connector";
-import { DateHeading } from "./date-heading";
 import { DropGap, DropRow, EmptyDayGap } from "./drop-targets";
 import { PlaceCard } from "./place-card";
 import { StayIndicator } from "./stay-indicator";

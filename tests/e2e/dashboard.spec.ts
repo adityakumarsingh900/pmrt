@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { PHOTOS } from "../../src/content/photos";
 import type { Stop, TripDoc } from "../../src/core/trip";
 import { FAKE_SLOW_DELAY_MS } from "../../src/providers/fake";
 import { NO_ROUTE_PLACE_ID, SLOW_PLACE_ID } from "../../src/providers/fake-places";
@@ -157,7 +158,12 @@ test("a trip without a start date shows no weekday or month", async ({ page }) =
   await openDashboard(page, { ...PLANNED_TRIP, startDate: undefined });
   await expectPlannedTotals(page);
   await expect(page.getByRole("banner").getByText("Goa, 5 days", { exact: true })).toBeVisible();
-  expect(await page.locator("body").innerText()).not.toMatch(WEEKDAY_OR_MONTH);
+  // A credited photo can have a month in its title.
+  const text = Object.values(PHOTOS).reduce(
+    (rest, { title }) => rest.replaceAll(title, ""),
+    await page.locator("body").innerText(),
+  );
+  expect(text).not.toMatch(WEEKDAY_OR_MONTH);
 });
 
 test("there are no clock times", async ({ page }) => {

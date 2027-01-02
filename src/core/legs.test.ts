@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { moveStop } from "./edit-stops";
-import { dayTravel, routeKey, routeTime, tripLegs, type LegTime, type Route, type RouteResults } from "./legs";
+import { dayTravel, routeKey, routeTime, timeWithRoute, tripLegs, type LegTime, type Route, type RouteResults } from "./legs";
 import type { Commute, Stop, TripDoc } from "./trip";
 
 function tripWith(days: Stop[][], commutes: Record<string, Commute> = {}): Pick<TripDoc, "days" | "commutes"> {
@@ -249,7 +249,7 @@ describe("routeTime", () => {
     const expected = tripLegs(trip, routes).flat().map((leg) => leg.time);
     const resolved = tripLegs(trip, {})
       .flat()
-      .map(({ time }) => (time.kind === "loading" ? routeTime(time.request, routes[routeKey(time.request)]) : time));
+      .map(({ time }) => timeWithRoute(time, routes));
 
     expect(resolved).toEqual(expected);
     expect(expected.map((time) => time.kind)).toEqual([
@@ -262,6 +262,23 @@ describe("routeTime", () => {
       "missing", // other to a2
       "loading", // a2 to c2
     ]);
+  });
+});
+
+describe("timeWithRoute", () => {
+  const routes: RouteResults = { [routeKey(request(a, b))]: route, [routeKey(request(b, c))]: null };
+
+  test.each<[string, LegTime, LegTime]>([
+    ["a loaded route makes the time known", loading(a, b), { kind: "known", minutes: 25, meters: 8200 }],
+    ["a route that has not loaded stays loading", loading(a, c), loading(a, c)],
+    ["the opposite direction stays loading", loading(b, a), loading(b, a)],
+    ["another mode stays loading", loading(a, b, "WALK"), loading(a, b, "WALK")],
+    ["no route makes the time missing", loading(b, c), { kind: "missing" }],
+    ["a missing time stays missing", { kind: "missing" }, { kind: "missing" }],
+    ["the same place stays without a time", { kind: "samePlace" }, { kind: "samePlace" }],
+    ["custom minutes stay", { kind: "known", minutes: 480 }, { kind: "known", minutes: 480 }],
+  ])("%s", (_name, time, expected) => {
+    expect(timeWithRoute(time, routes)).toEqual(expected);
   });
 });
 

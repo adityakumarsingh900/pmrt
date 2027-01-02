@@ -1,6 +1,6 @@
+import { routeMode } from "@/components/trip/travel-modes";
 import type { Leg, LegTime } from "@/core/legs";
 import { formatDistance, formatMinutes } from "@/lib/format-travel";
-import { routeMode } from "./travel-modes";
 
 type RouteDetailsProps = { leg: Leg; time: LegTime };
 

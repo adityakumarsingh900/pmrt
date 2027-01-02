@@ -1,7 +1,7 @@
 import { useId } from "react";
+import { DateHeading } from "@/components/trip/date-heading";
 import { PlusIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
-import { DateHeading } from "./date-heading";
 import type { DayLayoutProps, PlannerDay } from "./day-layout";
 import { addPlaceElementId } from "./day-panel";
 import { StayIndicator } from "./stay-indicator";
