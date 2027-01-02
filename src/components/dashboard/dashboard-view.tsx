@@ -1,6 +1,7 @@
 "use client";
 
 import { useTripStore } from "@/store/use-trip-store";
+import { ChecklistSection } from "./checklist-section";
 import { EmptyDashboard } from "./empty-dashboard";
 import { JourneySection } from "./journey-section";
 import { NeedsALook } from "./needs-a-look";
@@ -23,6 +24,7 @@ export function DashboardView() {
       </div>
       <StaysSection />
       <JourneySection />
+      <ChecklistSection />
     </div>
   );
 }
