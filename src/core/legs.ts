@@ -71,14 +71,16 @@ export function tripLegs(trip: Pick<TripDoc, "days" | "commutes">, routes: Route
 }
 
 export type DayTravel = {
-  minutes: number;
-  partial: boolean; // at least one leg has no time yet
+  minutes: number; // only the known times
+  loading: boolean; // at least one leg has not loaded yet
+  missing: number; // legs without a time, not counting those still loading
 };
 
-/** Adds up one day's legs from `tripLegs`, including its day commute. */
+/** Adds up legs from `tripLegs`: one day's list, which includes its day commute, or the whole trip's with `.flat()`. */
 export function dayTravel(legs: Leg[]): DayTravel {
   return {
     minutes: legs.reduce((total, { time }) => total + (time.kind === "known" ? time.minutes : 0), 0),
-    partial: legs.some(({ time }) => time.kind === "loading" || time.kind === "missing"),
+    loading: legs.some(({ time }) => time.kind === "loading"),
+    missing: legs.filter(({ time }) => time.kind === "missing").length,
   };
 }
