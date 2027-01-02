@@ -196,7 +196,7 @@ test("moving a card in the planner updates both days", async ({ page, isMobile }
   await expect(day(page, DAY_1)).toContainText("52 min travel");
 
   await view(page, "Planner").click();
-  await moveHotelToDay2(page);
+  await moveHotelToDay2(page, DAY_2);
   await view(page, "Dashboard").click();
   await expectDay(page, DAY_1, {
     stops: [["Goa Airport"], ["Drive, 32 min", "Baga Beach"], ["Drive, 11 min", "Fort Aguada"]],

@@ -190,8 +190,11 @@ export async function dragCard(
   await page.waitForTimeout(100);
 }
 
-/** On the planner with `PLANNED_TRIP`: moves the last card of day 1 to the start of day 2, by drag on desktop and by button on mobile. */
-export async function moveHotelToDay2(page: Page) {
+/**
+ * On the planner with `PLANNED_TRIP` or the main flow's trip: moves the last card of day 1 to the start of day 2,
+ * by drag on desktop and by button on mobile. `day2` is the day's name, such as "Sunday 17 January".
+ */
+export async function moveHotelToDay2(page: Page, day2: string) {
   const moveDown = page.getByRole("button", { name: "Move down Sea View Hotel", exact: true });
   const edit = page.getByRole("button", { name: "Edit Sea View Hotel", exact: true });
   await expect(edit).toBeVisible();
@@ -202,7 +205,7 @@ export async function moveHotelToDay2(page: Page) {
     await dragCard(page, placeCards(page).filter({ has: edit }), await centreOf(gap));
   }
   await expect(
-    page.getByRole("region", { name: "Sunday 17 January", exact: true }).getByRole("button", { name: /^Edit / }),
+    page.getByRole("region", { name: day2, exact: true }).getByRole("button", { name: /^Edit / }),
   ).toHaveCount(3);
 }
 
@@ -215,6 +218,34 @@ export const MAIN_FLOW_PLACES = [
   ["Old Goa Church", "Palm Hostel"],
   [],
 ];
+
+/** On the planner with the main flow's empty trip: adds `MAIN_FLOW_PLACES`, with the day boards or the mobile timeline. */
+export async function addMainFlowPlaces(page: Page, isMobile: boolean) {
+  const dialog = page.getByRole("dialog");
+  for (const [index, places] of MAIN_FLOW_PLACES.entries()) {
+    const dayName = MAIN_FLOW_DAYS[index];
+    const day = page.getByRole("region", { name: dayName, exact: true });
+    for (const [position, place] of places.entries()) {
+      const option = dialog.getByRole("option", { name: place }).first();
+      const submit = dialog.getByRole("button", { name: "Add place", exact: true });
+      if (isMobile) {
+        await page.getByRole("button", { name: `Add stop to ${dayName}`, exact: true }).tap();
+        await dialog.getByRole("combobox").fill(place);
+        await option.tap();
+        await submit.tap();
+        await expect(page.getByRole("button", { name: `Edit ${place}`, exact: true })).toBeFocused();
+      } else {
+        const add = position === 0 ? "Add a place" : "Add a place at the end";
+        await day.getByRole("button", { name: add, exact: true }).click();
+        await dialog.getByRole("combobox").fill(place);
+        await option.click();
+        await submit.click();
+        await expect(dialog).toHaveCount(0);
+        await expect(placeCards(day)).toHaveText(places.slice(0, position + 1));
+      }
+    }
+  }
+}
 
 type PlannedDay = { places: string[]; stay: string; travel: string[] };
 

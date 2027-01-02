@@ -136,7 +136,7 @@ test("a move in the planner shows in every section, and Undo restores them all",
   await expectSections(page, BEFORE);
 
   await view(page, "Planner").click();
-  await moveHotelToDay2(page);
+  await moveHotelToDay2(page, "Sunday 17 January");
   await view(page, "Dashboard").click();
   await expectSections(page, AFTER);
 
