@@ -117,7 +117,7 @@ test("the switch opens both views, which share the trip name", async ({ page }) 
   await dashboard.click();
   await expect(page).toHaveURL("/dashboard");
   await expect(
-    page.getByRole("heading", { level: 2, name: "The dashboard is coming soon" }),
+    page.getByRole("heading", { level: 2, name: "Nothing to show yet" }),
   ).toBeVisible();
   await expect(dashboard).toHaveAttribute("aria-current", "page");
   await expect(planner).not.toHaveAttribute("aria-current");
@@ -516,7 +516,8 @@ test("no clock times on the planner, its pop-ups or the dashboard", async ({ pag
   expect(await dialog.innerText()).not.toMatch(clockTime);
 
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
+  // The text below it changes once every travel time has loaded.
+  await expect(page.getByRole("region", { name: "Trip totals" })).toContainText(/Between all|missing/);
   expect(await page.locator("body").innerText()).not.toMatch(clockTime);
 });
 
