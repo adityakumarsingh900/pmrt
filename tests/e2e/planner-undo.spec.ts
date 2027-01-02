@@ -120,7 +120,7 @@ test("the dashboard has no undo button, and a visit there keeps the history", as
   const views = page.getByRole("navigation", { name: "View" });
   await views.getByRole("link", { name: "Dashboard" }).click();
   await expect(page).toHaveURL("/dashboard");
-  await expect(nameField(page)).toBeVisible();
+  await expect(nameField(page)).toHaveCount(0);
   await expect(undoButton(page)).toHaveCount(0);
 
   await views.getByRole("link", { name: "Planner" }).click();

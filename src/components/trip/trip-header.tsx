@@ -25,8 +25,17 @@ export function TripHeader({ trip }: { trip: TripDoc }) {
   return (
     <header className="flex flex-wrap items-center gap-x-6 gap-y-3 py-4">
       <div className="min-w-0 flex-[1_1_300px]">
-        <h1 className="sr-only">{tripTitle(trip)}</h1>
-        <TripNameField trip={trip} />
+        {isPlanner ? (
+          <>
+            <h1 className="sr-only">{tripTitle(trip)}</h1>
+            <TripNameField trip={trip} />
+          </>
+        ) : (
+          // As tall as the field, so the view switch stays in place.
+          <h1 className="flex min-h-11 items-center text-24 font-semibold wrap-anywhere pointer-fine:min-h-9">
+            {tripTitle(trip)}
+          </h1>
+        )}
         {/* As tall on both pages, so the view switch stays in place. */}
         <div className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-14 text-on-backdrop-soft pointer-fine:min-h-9">
           <p className="min-w-0 wrap-anywhere">

@@ -75,6 +75,19 @@ test("the dashboard shows the dates and length as text", async ({ page }) => {
   await expect(datesButton(page)).toHaveCount(0);
 });
 
+test("the view switch stays in place between the views", async ({ page }) => {
+  await store(page, JSON.stringify(SAVED_TRIP));
+  await page.goto("/planner");
+  await expect(datesButton(page)).toBeVisible();
+  const views = page.getByRole("navigation", { name: "View" });
+  const before = await views.boundingBox();
+  expect(before).not.toBeNull();
+  await views.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Goa and Hampi" })).toBeVisible();
+  await expect(datesButton(page)).toHaveCount(0);
+  expect(await views.boundingBox()).toEqual(before);
+});
+
 test("a long destination wraps in a narrow header", async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   const label = "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch, Wales";

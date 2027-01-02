@@ -121,14 +121,16 @@ test("the switch opens both views, which share the trip name", async ({ page }) 
   ).toBeVisible();
   await expect(dashboard).toHaveAttribute("aria-current", "page");
   await expect(planner).not.toHaveAttribute("aria-current");
-  await expect(nameField(page)).toHaveValue("Beach week");
+  await expect(title(page, "Beach week")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(nameField(page)).toHaveCount(0);
 
-  await nameField(page).fill("Temple week");
   await planner.click();
   await expect(page).toHaveURL("/planner");
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
   await expect(planner).toHaveAttribute("aria-current", "page");
-  await expect(nameField(page)).toHaveValue("Temple week");
+  await expect(nameField(page)).toHaveValue("Beach week");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
 });
 
 for (const path of ["/planner", "/dashboard"]) {
