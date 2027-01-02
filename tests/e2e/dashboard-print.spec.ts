@@ -2,7 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { PHOTOS } from "../../src/content/photos";
 import { createDefaultChecklist } from "../../src/core/checklist";
 import type { TripDoc } from "../../src/core/trip";
+import { FAKE_SLOW_DELAY_MS } from "../../src/providers/fake";
 import { SLOW_PLACE_ID } from "../../src/providers/fake-places";
+import { PRINT_WAIT_MS } from "../../src/store/wait-for-print";
 import {
   collectErrors,
   horizontalOverflow,
@@ -402,3 +404,161 @@ test("on screen, the notes copy and the print credits are hidden", async ({ page
   await expect(notes(page).locator("p")).toBeHidden();
   await expect(credits(page)).toBeHidden();
 });
+
+type Print = { photos: number; notLoaded: number; text: string };
+
+const printButton = (page: Page) => page.getByRole("button", { name: "Print / PDF", exact: true });
+const view = (page: Page, name: string) => navigation(page).getByRole("link", { name });
+
+/** Call before opening a page. In place of the print dialog, the page keeps what it looked like. */
+async function recordPrints(page: Page) {
+  await page.addInitScript(() => {
+    const prints: Print[] = [];
+    Object.assign(window, { prints });
+    window.print = () => {
+      const photos = [...document.querySelectorAll<HTMLImageElement>("main img")].filter((photo) =>
+        photo.checkVisibility(),
+      );
+      prints.push({
+        photos: photos.length,
+        notLoaded: photos.filter((photo) => !photo.complete || photo.naturalWidth === 0).length,
+        text: document.body.innerText,
+      });
+    };
+  });
+}
+
+const prints = (page: Page) =>
+  page.evaluate(() => (window as unknown as { prints: Print[] }).prints);
+
+const photosNotLoaded = (page: Page) =>
+  page
+    .locator("main img:visible")
+    .evaluateAll((all: HTMLImageElement[]) => all.filter((photo) => !photo.complete).length);
+
+/** From here on, time moves only when the test moves it. */
+async function stopTime(page: Page) {
+  await page.clock.pauseAt(new Date(Date.parse(TODAY) + 60_000));
+}
+
+test("one click prints once, with the photos that were never on screen", async ({ page }) => {
+  await recordPrints(page);
+  await openDashboard(page, longTrip());
+  expect(await photosNotLoaded(page)).toBeGreaterThan(0);
+  await printButton(page).click();
+  await expect.poll(async () => (await prints(page)).length).toBe(1);
+  const [print] = await prints(page);
+  expect(print.photos).toBeGreaterThan(200);
+  expect(print.notLoaded).toBe(0);
+  await expect(printButton(page)).toBeEnabled();
+  expect(await prints(page)).toHaveLength(1);
+});
+
+test("a photo that never arrives holds the print up only until the limit", async ({ page }) => {
+  await recordPrints(page);
+  await page.clock.install({ time: new Date(TODAY) });
+  await page.route("**/_next/image**", () => {});
+  await openDashboard(page, tripWithPhotos());
+  await stopTime(page);
+  await printButton(page).click();
+  await expect(printButton(page)).toHaveAttribute("aria-busy", "true");
+  await printButton(page).click({ force: true });
+  await printButton(page).click({ force: true });
+  await page.clock.runFor(PRINT_WAIT_MS - 1);
+  expect(await prints(page)).toHaveLength(0);
+
+  await page.clock.runFor(1);
+  await expect.poll(async () => (await prints(page)).length).toBe(1);
+  await expect(printButton(page)).toBeEnabled();
+  await page.clock.runFor(2 * PRINT_WAIT_MS);
+  expect(await prints(page)).toHaveLength(1);
+});
+
+test("photos that fail do not stop the print", async ({ page }) => {
+  await recordPrints(page);
+  await page.route("**/_next/image**", (route) => route.fulfill({ status: 500 }));
+  await openDashboard(page, longTrip());
+  await printButton(page).click();
+  await expect.poll(async () => (await prints(page)).length).toBe(1);
+  // The browser logs each failed photo.
+  const logged = errors;
+  errors = [];
+  expect(logged.length).toBeGreaterThan(0);
+  expect(logged.filter((text) => !text.startsWith("Failed to load resource"))).toEqual([]);
+});
+
+test("the print waits for a slow route", async ({ page }) => {
+  await recordPrints(page);
+  await page.clock.install({ time: new Date(TODAY) });
+  await page.clock.pauseAt(new Date(TODAY));
+  const [day1, ...rest] = PLANNED_TRIP.days;
+  const slow = { id: "slow", placeId: SLOW_PLACE_ID, label: "Slow Lighthouse" };
+  await store(
+    page,
+    JSON.stringify({ ...PLANNED_TRIP, days: [{ ...day1, stops: [day1.stops[0], slow] }, ...rest] }),
+  );
+  await page.goto("/dashboard");
+  const travel = section(page, "Trip totals").getByText("Adding up", { exact: true });
+  await expect(travel).toBeVisible();
+
+  // The click comes 1 second after the route was requested, so the route arrives before the limit.
+  await page.clock.runFor(1000);
+  await printButton(page).click();
+  await expect(printButton(page)).toHaveAttribute("aria-busy", "true");
+  await page.clock.runFor(FAKE_SLOW_DELAY_MS - 1100);
+  expect(await prints(page)).toHaveLength(0);
+
+  await page.clock.runFor(600);
+  await expect.poll(async () => (await prints(page)).length).toBe(1);
+  expect((await prints(page))[0].text).not.toContain("Adding up");
+});
+
+test("leaving for the planner cancels the print", async ({ page }) => {
+  await recordPrints(page);
+  await page.clock.install({ time: new Date(TODAY) });
+  await page.route("**/_next/image**", () => {});
+  await openDashboard(page, tripWithPhotos());
+  await stopTime(page);
+  await printButton(page).click();
+  await expect(printButton(page)).toHaveAttribute("aria-busy", "true");
+  await view(page, "Planner").click();
+  await expect(page.getByRole("textbox", { name: "Trip name" })).toBeVisible();
+  await expect(printButton(page)).toHaveCount(0);
+  await view(page, "Dashboard").click();
+  await expect(printButton(page)).toBeEnabled();
+  await page.clock.runFor(2 * PRINT_WAIT_MS);
+  expect(await prints(page)).toHaveLength(0);
+
+  await printButton(page).click();
+  await page.clock.runFor(PRINT_WAIT_MS);
+  await expect.poll(async () => (await prints(page)).length).toBe(1);
+});
+
+test("a trip without places has no print button", async ({ page }) => {
+  await store(page, JSON.stringify({ ...PLANNED_TRIP, days: PLANNED_TRIP.days.map(({ id }) => ({ id, stops: [] })) }));
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Nothing to show yet" })).toBeVisible();
+  await expect(printButton(page)).toHaveCount(0);
+});
+
+for (const width of [360, 768, 1440]) {
+  test(`the button leaves the view switch in place at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.clock.install({ time: new Date(TODAY) });
+    await page.route("**/_next/image**", () => {});
+    await openDashboard(page, tripWithPhotos());
+    await stopTime(page);
+    const before = await navigation(page).boundingBox();
+    expect(before).not.toBeNull();
+    await printButton(page).click();
+    await expect(printButton(page)).toHaveAttribute("aria-busy", "true");
+    await expect(saveStatus(page)).toBeVisible();
+    expect(await navigation(page).boundingBox()).toEqual(before);
+    expect(await horizontalOverflow(page)).toBe(0);
+
+    await view(page, "Planner").click();
+    await expect(page.getByRole("textbox", { name: "Trip name" })).toBeVisible();
+    await expect(printButton(page)).toHaveCount(0);
+    expect(await navigation(page).boundingBox()).toEqual(before);
+  });
+}

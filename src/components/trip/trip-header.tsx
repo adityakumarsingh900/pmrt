@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PrintButton } from "@/components/dashboard/print-button";
 import { CheckIcon } from "@/components/ui/icons";
 import type { TripDoc } from "@/core/trip";
 import { tripTitle } from "@/core/trip-title";
@@ -20,6 +21,7 @@ export function TripHeader({ trip }: { trip: TripDoc }) {
   const pathname = usePathname();
   // The dashboard is read-only.
   const isPlanner = pathname === "/planner";
+  const hasStops = trip.days.some((day) => day.stops.length > 0);
   const saveFailed = useTripStore((state) => state.saveStatus === "failed");
 
   return (
@@ -58,9 +60,9 @@ export function TripHeader({ trip }: { trip: TripDoc }) {
           </Link>
         ))}
       </nav>
-      {/* As wide as the name's side, so the view switch stays in place without the Undo button. */}
+      {/* As wide as the name's side, so the view switch stays in place with any button here, or none. */}
       <div className="flex flex-[1_1_300px] items-center gap-4 print:hidden">
-        {isPlanner && <UndoButton />}
+        {isPlanner ? <UndoButton /> : hasStops && <PrintButton />}
         {/* Always in the page, because screen readers can miss a status that arrives with its text. */}
         <p
           role="status"
