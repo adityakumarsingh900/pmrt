@@ -27,7 +27,7 @@ type JourneyDayProps = {
   stay: DayStay;
 };
 
-/** Three columns from `lg`, and stacked below it. */
+/** Three columns on paper and from `lg`, and stacked below it. */
 export const JourneyDay = memo(function JourneyDay({
   stops,
   name,
@@ -41,21 +41,21 @@ export const JourneyDay = memo(function JourneyDay({
     <Panel
       as="section"
       aria-labelledby={headingId}
-      className="p-4 lg:grid lg:grid-cols-[190px_minmax(0,1fr)_170px] lg:items-center lg:gap-7 lg:px-7 lg:py-5 print:p-0"
+      className="p-4 lg:grid lg:grid-cols-[190px_minmax(0,1fr)_170px] lg:items-center lg:gap-7 lg:px-7 lg:py-5 print:grid print:break-inside-avoid print:grid-cols-[130px_minmax(0,1fr)_130px] print:items-start print:gap-4 print:px-0 print:py-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 lg:flex-col lg:items-start">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 lg:flex-col lg:items-start print:flex-col print:items-start print:gap-1.5">
         <DateHeading as="h3" id={headingId} name={name} date={date} />
         {stops.length > 0 && <DayTotal legs={legs} stopCount={stops.length} />}
       </div>
       {stops.length > 0 ? (
-        <ol className="mt-3.5 flex flex-col gap-1.5 lg:mt-0 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3">
+        <ol className="mt-3.5 flex flex-col gap-1.5 lg:mt-0 lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 print:mt-0 print:flex-row print:flex-wrap print:items-center print:gap-2">
           {stops.map((stop) => {
             const leg = legs.find(({ to }) => to.id === stop.id);
             return (
               // The leg stays beside its stop when the row wraps.
               <li
                 key={stop.id}
-                className="flex min-w-0 flex-col gap-1.5 lg:max-w-full lg:flex-row lg:flex-wrap lg:items-center lg:gap-3"
+                className="flex min-w-0 flex-col gap-1.5 lg:max-w-full lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 print:max-w-full print:break-inside-avoid print:flex-row print:flex-nowrap print:items-center print:gap-2"
               >
                 {leg && <JourneyLeg leg={leg} />}
                 <StopChip stop={stop} />
@@ -64,9 +64,9 @@ export const JourneyDay = memo(function JourneyDay({
           })}
         </ol>
       ) : (
-        <p className="mt-3.5 text-14 text-ink-soft lg:mt-0">No places yet</p>
+        <p className="mt-3.5 text-14 text-ink-soft lg:mt-0 print:mt-0">No places yet</p>
       )}
-      <div className="mt-3.5 border-t border-line pt-3 lg:mt-0 lg:border-t-0 lg:pt-0">
+      <div className="mt-3.5 border-t border-line pt-3 lg:mt-0 lg:border-t-0 lg:pt-0 print:mt-0 print:border-t-0 print:pt-0">
         <TonightsStay stay={stay} />
       </div>
     </Panel>
@@ -99,7 +99,7 @@ function JourneyLeg({ leg }: { leg: Leg }) {
   if (time.kind === "samePlace") return null;
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 pl-5 text-14 wrap-anywhere lg:block lg:pl-0">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 pl-5 text-14 wrap-anywhere lg:block lg:pl-0 print:block print:max-w-40 print:shrink-0 print:pl-0">
       {leg.isDayCommute && <p className="text-ink-soft">Day commute</p>}
       <LegText leg={leg} time={time} />
     </div>
@@ -120,7 +120,9 @@ function LegText({ leg, time }: { leg: Leg; time: LegTime }) {
         ) : (
           <>
             <Spinner />
-            <span className="sr-only">calculating</span>
+            <span className="sr-only print:hidden">calculating</span>
+            {/* Printing can start before the route arrives. */}
+            <span className="hidden text-ink-soft print:inline">No time yet</span>
           </>
         )}
       </p>
@@ -134,9 +136,9 @@ function LegText({ leg, time }: { leg: Leg; time: LegTime }) {
 function StopChip({ stop }: { stop: Stop }) {
   const note = stop.note?.trim();
   return (
-    <div className="flex max-w-full min-w-0 items-center gap-2.5 rounded-card bg-card py-1.5 pr-3.5 pl-1.5 shadow-card">
+    <div className="flex max-w-full min-w-0 items-center gap-2.5 rounded-card bg-card py-1.5 pr-3.5 pl-1.5 shadow-card print:gap-2 print:border print:border-line print:py-1 print:pr-2.5 print:pl-1">
       {/* The photo fills the square's height, so it is wider than the part that shows. */}
-      <StopPhoto placeId={stop.placeId} sizes="80px" className="size-13" />
+      <StopPhoto placeId={stop.placeId} sizes="80px" className="size-13 print:size-9" />
       <div className="min-w-0 wrap-anywhere">
         <p className="font-semibold">{stop.label}</p>
         {note && <p className="text-14 text-ink-soft">{note}</p>}

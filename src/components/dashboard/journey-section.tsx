@@ -25,10 +25,10 @@ export function JourneySection() {
 
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-24 font-semibold">
+      <h2 id={headingId} className="text-24 font-semibold print:break-after-avoid">
         Day by day
       </h2>
-      <div className="mt-3.5 flex flex-col gap-3.5">
+      <div className="mt-3.5 flex flex-col gap-3.5 print:mt-1 print:gap-0 print:divide-y print:divide-line">
         {days.map((day, index) => (
           <JourneyDay
             key={day.id}

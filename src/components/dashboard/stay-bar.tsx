@@ -10,6 +10,8 @@ type StayBarProps = {
 };
 
 const LONG_TRIP_NIGHTS = 14;
+// An outline on paper, because browsers leave out background colours there.
+const STAY_ON_PAPER = "print:border-[1.5px] print:border-ink print:bg-transparent print:text-ink";
 const STAY_COLOURS = ["bg-accent", "bg-accent-light"];
 
 /** One column per night, so each block is as wide as its nights. Text shows only in blocks with room for it. */
@@ -20,7 +22,7 @@ export function StayBar({ blocks, startDate }: StayBarProps) {
   return (
     <ol
       aria-label="Nights"
-      className={`grid ${nights > LONG_TRIP_NIGHTS ? "gap-x-0.5" : "gap-x-1"}`}
+      className={`grid print:break-inside-avoid ${nights > LONG_TRIP_NIGHTS ? "gap-x-0.5" : "gap-x-1"}`}
       style={{ gridTemplateColumns: `repeat(${nights}, minmax(0, 1fr))` }}
     >
       {blocks.map((block) => {
@@ -28,7 +30,7 @@ export function StayBar({ blocks, startDate }: StayBarProps) {
         const length = `${block.nights} ${unitFor(block.nights, "night")}`;
         const look =
           block.kind === "stay"
-            ? `text-on-accent ${STAY_COLOURS[stays.indexOf(block) % STAY_COLOURS.length]}`
+            ? `text-on-accent ${STAY_COLOURS[stays.indexOf(block) % STAY_COLOURS.length]} ${STAY_ON_PAPER}`
             : "border-[1.5px] border-dashed border-field-line";
         return (
           <li

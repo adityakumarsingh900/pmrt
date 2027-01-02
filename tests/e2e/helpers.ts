@@ -49,6 +49,10 @@ export async function lightestPixelBehind(page: Page, text: Locator) {
   return { r, g, b, alpha: 1 };
 }
 
+/** What a trip without a start date must not show. */
+export const WEEKDAY_OR_MONTH =
+  /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\b/i;
+
 export const TODAY = "2026-12-29T12:00:00Z";
 
 export async function openHome(page: Page, now = TODAY) {

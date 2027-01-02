@@ -68,7 +68,10 @@ type ExpectedDay = {
 async function expectDay(page: Page, name: string, { stops: lines, total, stay }: ExpectedDay) {
   await expect(stops(page, name)).toHaveCount(lines.length);
   for (const [index, texts] of lines.entries()) {
-    await expect(stops(page, name).nth(index).getByRole("paragraph")).toHaveText(texts);
+    // The rendered text, without what shows only on paper.
+    await expect(stops(page, name).nth(index).getByRole("paragraph")).toHaveText(texts, {
+      useInnerText: true,
+    });
   }
   const [header, , footer] = await day(page, name).locator("> *").all();
   // Without the heading, only the pace and the travel are left.

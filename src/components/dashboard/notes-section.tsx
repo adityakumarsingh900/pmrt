@@ -15,7 +15,7 @@ export function NotesSection() {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col">
-      <h2 id={headingId} className="text-24 font-semibold">
+      <h2 id={headingId} className="text-24 font-semibold print:break-after-avoid">
         Trip notes
       </h2>
       <Panel className="mt-3.5 flex flex-1 p-4 lg:px-7 lg:py-6 print:p-0">

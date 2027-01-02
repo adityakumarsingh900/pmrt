@@ -11,6 +11,7 @@ import {
   savedTrip,
   store,
   TODAY,
+  WEEKDAY_OR_MONTH,
 } from "./helpers";
 
 let errors: string[];
@@ -164,9 +165,6 @@ test("a refresh keeps every section, and the saved trip gets no new fields", asy
   await expect(notes(page)).toHaveValue("Carry cash");
   expect(await savedTrip(page)).toStrictEqual(expected);
 });
-
-const WEEKDAY_OR_MONTH =
-  /\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)\b/i;
 
 test("a trip without a start date shows no weekday or month", async ({ page }) => {
   await openDashboard(page, { ...fullTrip(), startDate: undefined });

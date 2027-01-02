@@ -1,9 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createDefaultChecklist } from "../../src/core/checklist";
-import { collectErrors, PLANNED_TRIP, store, TODAY } from "./helpers";
+import type { TripDoc } from "../../src/core/trip";
+import { SLOW_PLACE_ID } from "../../src/providers/fake-places";
+import {
+  collectErrors,
+  horizontalOverflow,
+  longTrip,
+  PLANNED_TRIP,
+  store,
+  TODAY,
+  WEEKDAY_OR_MONTH,
+} from "./helpers";
 
 /** The width between the margins of an A4 page. */
 const A4_WIDTH = 703;
+const LETTER_WIDTH = 725;
+/** The height between the margins of a US Letter page, which is shorter than A4. */
+const LETTER_HEIGHT = 965;
 const INK = "rgb(11, 33, 52)";
 const WHITE = "rgb(255, 255, 255)";
 
@@ -18,21 +31,25 @@ test.afterEach(() => {
   expect(errors).toEqual([]);
 });
 
-const needsALook = (page: Page) => page.getByRole("region", { name: "Needs a look", exact: true });
+const section = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const needsALook = (page: Page) => section(page, "Needs a look");
+const days = (page: Page) => section(page, "Day by day").getByRole("region");
+const stayCards = (page: Page) =>
+  section(page, "Stays").getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3 }) });
 const navigation = (page: Page) => page.getByRole("navigation", { name: "View" });
 const saveStatus = (page: Page) => page.getByText("Saved on this device", { exact: true });
 
-async function openDashboard(page: Page) {
+async function openDashboard(page: Page, trip: TripDoc = PLANNED_TRIP) {
   let count = 0;
   const checklist = createDefaultChecklist(() => `item-${++count}`);
-  await store(page, JSON.stringify({ ...PLANNED_TRIP, checklist }));
+  await store(page, JSON.stringify({ ...trip, checklist }));
   await page.goto("/dashboard");
   // The last section to appear, once every travel time has loaded.
   await expect(needsALook(page)).toBeVisible({ timeout: 15_000 });
 }
 
-async function showPaper(page: Page) {
-  await page.setViewportSize({ width: A4_WIDTH, height: 1000 });
+async function showPaper(page: Page, width = A4_WIDTH) {
+  await page.setViewportSize({ width, height: 1000 });
   await page.emulateMedia({ media: "print" });
 }
 
@@ -109,4 +126,129 @@ test("back on screen, the page looks as before", async ({ page }) => {
   await expect(needsALook(page)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("color", WHITE);
   expect(await pageLook(page)).toEqual(before);
+});
+
+for (const width of [A4_WIDTH, LETTER_WIDTH]) {
+  test.describe(`at ${width} px`, () => {
+    test("no day is split when it fits on a page", async ({ page }) => {
+      await openDashboard(page);
+      await showPaper(page, width);
+      await expect(days(page)).toHaveCount(5);
+      const looks = await days(page).evaluateAll((all) =>
+        all.map((day) => ({
+          breakInside: getComputedStyle(day).breakInside,
+          height: day.getBoundingClientRect().height,
+        })),
+      );
+      for (const { breakInside, height } of looks) {
+        expect(breakInside).toBe("avoid");
+        expect(height).toBeLessThanOrEqual(LETTER_HEIGHT);
+      }
+    });
+
+    test("paper shows the totals, the stays, and every stop with its note", async ({ page }) => {
+      await openDashboard(page);
+      await showPaper(page, width);
+      const totals = section(page, "Trip totals");
+      const tops = await totals
+        .locator("dl > div")
+        .evaluateAll((all) => all.map((total) => total.getBoundingClientRect().top));
+      expect(tops).toHaveLength(4);
+      expect(new Set(tops).size).toBe(1);
+
+      await expect(stayCards(page)).toHaveCount(2);
+      await expect(stayCards(page).first()).toContainText("Calangute, Goa, India");
+      const [first, second] = await Promise.all([0, 1].map((index) => stayCards(page).nth(index).boundingBox()));
+      expect(second?.y).toBe(first?.y);
+
+      for (const [index, { stops }] of PLANNED_TRIP.days.entries()) {
+        for (const { label, note } of stops) {
+          const chip = days(page).nth(index).getByRole("listitem").filter({ hasText: label });
+          await expect(chip.getByText(label, { exact: true })).toBeVisible();
+          if (note) await expect(chip.getByText(note, { exact: true })).toBeVisible();
+        }
+      }
+    });
+
+    test("nothing is wider than the page", async ({ page }) => {
+      const long = "Riverside".repeat(12);
+      const trip = longTrip();
+      const [first, second, ...rest] = trip.days[0].stops;
+      await openDashboard(page, {
+        ...trip,
+        days: [
+          { ...trip.days[0], stops: [first, { ...second, label: long, note: long }, ...rest] },
+          ...trip.days.slice(1),
+        ],
+        commutes: { [`${first.id}:${second.id}`]: { mode: "DRIVE", customLabel: long } },
+      });
+      await showPaper(page, width);
+      expect(await horizontalOverflow(page)).toBe(0);
+      const parts = section(page, "Trip totals")
+        .or(days(page))
+        .or(days(page).getByRole("listitem"))
+        .or(days(page).getByRole("listitem").locator("> div"))
+        .or(stayCards(page));
+      const edges = await parts.evaluateAll((all) =>
+        all.map((part) => part.getBoundingClientRect()).map(({ left, right }) => ({ left, right })),
+      );
+      expect(edges.length).toBeGreaterThan(300);
+      expect(edges.filter(({ left, right }) => left < 0 || right > width)).toEqual([]);
+      // A leg's text must not run under the stop beside it.
+      const cutOff = await days(page)
+        .getByRole("listitem")
+        .locator("> div")
+        .evaluateAll((all) =>
+          all.filter((part) => part.scrollWidth > part.clientWidth).map((part) => part.textContent),
+        );
+      expect(cutOff).toEqual([]);
+    });
+  });
+}
+
+test("text that has a coloured background on screen is dark on paper", async ({ page }) => {
+  await openDashboard(page);
+  await showPaper(page);
+  const nights = section(page, "Stays").getByRole("list", { name: "Nights", exact: true });
+  const stay = nights.getByText("Palm Hostel", { exact: true });
+  await expect(stay).toBeVisible();
+  await expect(stay).toHaveCSS("color", INK);
+  const blocks = nights.getByRole("listitem").locator("> div:first-of-type");
+  await expect(blocks).toHaveCount(3);
+  for (const [index, border] of ["solid", "dashed", "solid"].entries()) {
+    await expect(blocks.nth(index)).toHaveCSS("border-top-style", border);
+    await expect(blocks.nth(index)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  }
+  for (const pace of ["Packed", "Balanced"]) {
+    const badge = days(page).getByText(pace, { exact: true }).first();
+    await expect(badge).toHaveCSS("color", INK);
+    await expect(badge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  }
+  await expect(section(page, "Trip totals").getByRole("definition").first()).toHaveCSS("color", INK);
+});
+
+test("without a start date, paper shows day numbers and no weekday or month", async ({ page }) => {
+  await openDashboard(page, { ...PLANNED_TRIP, startDate: undefined });
+  await showPaper(page);
+  for (const name of ["Day 1", "Day 2", "Day 3", "Day 4", "Day 5"]) {
+    await expect(days(page).getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  expect(await page.locator("body").innerText()).not.toMatch(WEEKDAY_OR_MONTH);
+});
+
+test("a route that is still loading prints as having no time yet", async ({ page }) => {
+  const [day1, ...rest] = PLANNED_TRIP.days;
+  const slow = { id: "slow", placeId: SLOW_PLACE_ID, label: "Slow Lighthouse" };
+  await store(
+    page,
+    JSON.stringify({ ...PLANNED_TRIP, days: [{ ...day1, stops: [day1.stops[0], slow] }, ...rest] }),
+  );
+  await page.goto("/dashboard");
+  const leg = days(page).first().getByRole("listitem").filter({ hasText: "Slow Lighthouse" });
+  const noTime = leg.getByText("No time yet", { exact: true });
+  await expect(leg.getByText("calculating", { exact: true })).toBeVisible();
+  await expect(noTime).toBeHidden();
+  await showPaper(page);
+  await expect(noTime).toBeVisible();
+  await expect(leg.locator(".animate-spin")).toBeHidden();
 });
