@@ -277,15 +277,15 @@ describe("dayTravel", () => {
   }
 
   test("adds up same-day legs", () => {
-    expect(totals([[a, b, c]])).toEqual([{ minutes: 65, partial: false }]);
+    expect(totals([[a, b, c]])).toEqual([{ minutes: 65, loading: false, missing: 0 }]);
   });
 
   test("counts the day commute in the later day only", () => {
     const d = place("d");
     const results = { ...routes, [routeKey(request(c, d))]: { minutes: 10, meters: 2000 } };
     expect(totals([[a, b], [c, d]], {}, results)).toEqual([
-      { minutes: 25, partial: false },
-      { minutes: 50, partial: false },
+      { minutes: 25, loading: false, missing: 0 },
+      { minutes: 50, loading: false, missing: 0 },
     ]);
   });
 
@@ -293,32 +293,47 @@ describe("dayTravel", () => {
     const commutes: Record<string, Commute> = {
       "a:b": { mode: "DRIVE", customLabel: "Overnight ferry", customMinutes: 480 },
     };
-    expect(totals([[a, b, c]], commutes)).toEqual([{ minutes: 520, partial: false }]);
+    expect(totals([[a, b, c]], commutes)).toEqual([{ minutes: 520, loading: false, missing: 0 }]);
   });
 
-  test("a same-place leg adds nothing and does not make the total partial", () => {
-    expect(totals([[a, b, { ...b, id: "b2" }]])).toEqual([{ minutes: 25, partial: false }]);
+  test("a same-place leg adds nothing and is neither loading nor missing", () => {
+    expect(totals([[a, b, { ...b, id: "b2" }]])).toEqual([{ minutes: 25, loading: false, missing: 0 }]);
+  });
+
+  test("a loading leg is not missing and keeps the known minutes", () => {
+    const results = { ...routes, [routeKey(request(b, c))]: undefined };
+    expect(totals([[a, b, c]], {}, results)).toEqual([{ minutes: 25, loading: true, missing: 0 }]);
   });
 
   test.each<[string, Stop, Record<string, Commute>, RouteResults]>([
-    ["a loading leg", c, {}, { ...routes, [routeKey(request(b, c))]: undefined }],
     ["a leg with no route", c, {}, { ...routes, [routeKey(request(b, c))]: null }],
     ["a custom card", custom, {}, routes],
     ["a custom label without a duration", c, { "b:c": { mode: "DRIVE", customLabel: "Overnight ferry" } }, routes],
-  ])("%s makes the total partial and keeps the known minutes", (_name, last, commutes, results) => {
-    expect(totals([[a, b, last]], commutes, results)).toEqual([{ minutes: 25, partial: true }]);
+  ])("%s is missing, not loading, and keeps the known minutes", (_name, last, commutes, results) => {
+    expect(totals([[a, b, last]], commutes, results)).toEqual([{ minutes: 25, loading: false, missing: 1 }]);
   });
 
-  test("a custom duration of 0 does not make the total partial", () => {
+  test("counts loading and missing legs on the same day separately", () => {
+    const results = { [routeKey(request(a, b))]: route };
+    expect(totals([[a, b, c, custom, otherCustom]], {}, results)).toEqual([{ minutes: 25, loading: true, missing: 2 }]);
+  });
+
+  test("adds up the whole trip from its flattened legs", () => {
+    const d = place("d");
+    const legs = tripLegs(tripWith([[a, b], [], [c, custom], [otherCustom, d]]), routes);
+    expect(dayTravel(legs.flat())).toEqual({ minutes: 65, loading: false, missing: 3 });
+  });
+
+  test("a custom duration of 0 is known", () => {
     expect(totals([[a, b, c]], { "b:c": { mode: "WALK", customMinutes: 0 } })).toEqual([
-      { minutes: 25, partial: false },
+      { minutes: 25, loading: false, missing: 0 },
     ]);
   });
 
   test("an empty day and a first day with one stop have no travel", () => {
     expect(totals([[a], []])).toEqual([
-      { minutes: 0, partial: false },
-      { minutes: 0, partial: false },
+      { minutes: 0, loading: false, missing: 0 },
+      { minutes: 0, loading: false, missing: 0 },
     ]);
   });
 });
